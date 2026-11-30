@@ -20,6 +20,8 @@ enum LocalParserError: Error, LocalizedError {
     case io(String)
     case parseFailed(String)
     case internalError(String)
+    /// Разбор остановлен пользователем (`ParseCancellation`); не ошибка демки.
+    case cancelled
 
     var errorDescription: String? {
         switch self {
@@ -27,6 +29,7 @@ enum LocalParserError: Error, LocalizedError {
         case .io(let message): return "Ошибка чтения или записи: \(message)"
         case .parseFailed(let message): return "Не удалось разобрать демку: \(message)"
         case .internalError(let message): return "Внутренняя ошибка моста: \(message)"
+        case .cancelled: return "Разбор отменён"
         }
     }
 }
@@ -35,14 +38,16 @@ enum LocalParserError: Error, LocalizedError {
 ///
 /// `parse` синхронный и тяжёлый по CPU — как и `parser-core` сам по себе, поток выбирает
 /// вызывающая сторона (`Task.detached(priority: .userInitiated)`, не главный поток).
-/// Отмены нет: однажды начавшись, разбор идёт до конца и удерживает память, даже если
-/// вызывающая сторона перестала ждать результат (`ipad-doc.md` разд. 10).
+/// Отмена (этап N4): `ParseCancellation.cancel()` с любого потока останавливает разбор в пределах
+/// кадра демки, `parse` бросает `LocalParserError.cancelled`, выходной файл не создаётся, память
+/// освобождается сразу (`ipad-doc.md` разд. 10).
 enum LocalParser {
     /// Разбирает демку по пути `demoPath` и пишет gzip-сжатый JSON в `outPath` (как
     /// описано в `docs/format.md`), перезаписывая файл, если он уже есть.
     static func parse(
         demoPath: String,
         outPath: String,
+        cancellation: ParseCancellation? = nil,
         onProgress: @escaping (ParseProgress) -> Void
     ) throws {
         final class ProgressBox {
@@ -54,7 +59,9 @@ enum LocalParser {
         let userData = Unmanaged.passRetained(box).toOpaque()
         defer { Unmanaged<ProgressBox>.fromOpaque(userData).release() }
 
-        let status = demoPath.withCString { demoC in
+        // Токен должен пережить вызов моста (требование C-интерфейса).
+        let status = withExtendedLifetime(cancellation) {
+            demoPath.withCString { demoC in
             outPath.withCString { outC in
                 cs2_parse_file(
                     demoC, outC,
@@ -65,8 +72,9 @@ enum LocalParser {
                         box.callback(ParseProgress(stage: parsedStage, percent: Int(percent)))
                     },
                     userData,
-                    nil  // токен отмены подключается в этапе N4
+                    cancellation?.rawToken
                 )
+            }
             }
         }
 
@@ -76,6 +84,7 @@ enum LocalParser {
         case 1: throw LocalParserError.invalidArgument(message)
         case 2: throw LocalParserError.io(message)
         case 3: throw LocalParserError.parseFailed(message)
+        case 5: throw LocalParserError.cancelled
         default: throw LocalParserError.internalError(message)
         }
     }
