@@ -24,6 +24,12 @@ them (cancelling a parse, stage N2 of `next-plan.md`).
   `SecondPassParser::start`; the second-pass parser copies the flag from the settings). All
   `ParserInputs` literals got `cancel: None`. No behaviour change when the flag is `None`/unset;
   full-match parse time unchanged within noise. Tests: `parser-core/tests/cancel.rs`.
+- Planted bomb timer (stage N7b): the planted bomb (`CPlantedC4`) is tracked as its own entity
+  (`EntityType::PlantedC4`, `SecondPassParser::planted_c4_entity_id`, set on creation and cleared on
+  deletion) and `CPlantedC4.m_flC4Blow` (`PropType::PlantedC4`, `maps.rs`) can be requested like a game
+  rules property. For this `is_grenade_or_weapon` no longer treats `CPlantedC4` as a weapon class (its name
+  contains "C4"), and `should_emit_prop_to_listen` lets its properties through. Tests:
+  `parser-core/tests/sample_demo.rs::game_clock_matches_the_game_rules` and the shared invariants.
 - Any further local change must be listed here.
 
 ## Updating

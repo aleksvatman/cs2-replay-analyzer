@@ -29,6 +29,15 @@ pub struct TickRow {
     pub inventory: Vec<String>,
     pub spent: Option<i32>,
     pub game_time: Option<f32>,
+    /// Active weapon ammo: magazine and spare rounds.
+    pub clip: Option<i32>,
+    pub reserve: Option<i32>,
+    /// Game rules (same value on every row of a tick): `m_fRoundStartTime` (game time, seconds)
+    /// and `m_iRoundTime` (seconds).
+    pub round_start: Option<f32>,
+    pub round_time: Option<i32>,
+    /// Game time (seconds) at which the planted bomb explodes (`m_flC4Blow`); only after the plant.
+    pub c4_blow: Option<f32>,
 }
 
 /// Round-related game events in the order the demo emitted them.
@@ -68,6 +77,9 @@ pub fn build_rounds(events: &[RoundEvent]) -> Vec<Round> {
                         end_tick: tick,
                         winner: Team::from_team_num(winner),
                         ticks: Vec::new(),
+                        game_times: Vec::new(),
+                        round_starts: Vec::new(),
+                        round_time: None,
                         teams: Vec::new(),
                         tracks: Vec::new(),
                         events: RoundEvents::default(),
@@ -142,6 +154,7 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
         .collect();
     for round in rounds.iter_mut() {
         round.ticks = (round.start_tick..=round.end_tick).step_by(SNAPSHOT_STEP as usize).collect();
+        fill_clock(round, rows);
         round.teams = vec![None; players.len()];
         round.tracks = Vec::with_capacity(players.len());
         // Last snapshot of the buy phase: the end of freeze time, or the round end.
@@ -157,6 +170,7 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
             let mut weapon: Option<u32> = None;
             let mut inv: Option<(i32, u8, Vec<u32>)> = None;
             let mut money = 0;
+            let (mut clip, mut reserve) = (-1, -1);
             for (i, &tick) in round.ticks.iter().enumerate() {
                 let row = by_key.get(&(tick, p)).copied();
                 let alive = row.is_some_and(|r| r.alive.unwrap_or(true) && r.hp.unwrap_or(0) > 0);
@@ -171,6 +185,8 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
                         round.teams[p] = r.team.and_then(Team::from_team_num);
                     }
                     money = r.money.unwrap_or(money);
+                    // Ammo of the active weapon; unknown or dead -> -1 (not carried over).
+                    (clip, reserve) = if alive { (r.clip.unwrap_or(-1), r.reserve.unwrap_or(-1)) } else { (-1, -1) };
                     if alive {
                         if let Some(w) = &r.weapon {
                             let id = dict.id(w);
@@ -201,10 +217,47 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
                 tr.pitch.push(tenths(ang[1]));
                 tr.hp.push(if alive { row.and_then(|r| r.hp).unwrap_or(0).clamp(1, 100) } else { 0 });
                 tr.money.push(money);
+                tr.clip.push(if row.is_some() { clip } else { -1 });
+                tr.reserve.push(if row.is_some() { reserve } else { -1 });
             }
             round.tracks.push(tr);
         }
     }
+}
+
+/// Game-time data of a round from the game rules: per snapshot the game time and the round start
+/// time (milliseconds), the live-phase length, and the bomb's explosion time. The rules are the
+/// same for every player, so the first row of a tick stands for all of them. A snapshot without
+/// data repeats the previous value (0 before the first one).
+fn fill_clock(round: &mut Round, rows: &[TickRow]) {
+    let mut by_tick: HashMap<i32, (Option<f32>, Option<f32>)> = HashMap::new();
+    let range = round.start_tick..=round.end_tick;
+    for r in rows.iter().filter(|r| range.contains(&r.tick)) {
+        let e = by_tick.entry(r.tick).or_insert((None, None));
+        e.0 = e.0.or(r.game_time);
+        e.1 = e.1.or(r.round_start);
+        if round.round_time.is_none() {
+            round.round_time = r.round_time;
+        }
+        if round.bomb.blow_time.is_none() {
+            round.bomb.blow_time = r.c4_blow.map(millis);
+        }
+    }
+    let (mut game, mut start) = (0, 0);
+    round.game_times.clear();
+    round.round_starts.clear();
+    for tick in &round.ticks {
+        if let Some((g, s)) = by_tick.get(tick) {
+            game = g.map_or(game, millis);
+            start = s.map_or(start, millis);
+        }
+        round.game_times.push(game);
+        round.round_starts.push(start);
+    }
+}
+
+fn millis(seconds: f32) -> i32 {
+    (seconds * 1000.0).round() as i32
 }
 
 /// A game event relevant to the replay; steam ids are raw, mapped to players in `fill_events`.
@@ -562,6 +615,86 @@ mod tests {
 
     fn row(tick: i32, steam_id: u64) -> TickRow {
         TickRow { tick, steam_id, ..Default::default() }
+    }
+
+    // ---- in-game clock and ammo ----------------------------------------------------------------------
+
+    #[test]
+    fn clock_arrays_follow_the_snapshots_and_carry_missing_values() {
+        let mut rounds = build_rounds(&[Start(0), FreezeEnd(4), end(8, 2)]);
+        let players = [player(0, 10), player(1, 20)];
+        let rows = vec![
+            // Tick 0: only player 20 has the rules columns (the first row with a value wins).
+            TickRow { game_time: Some(10.0), round_start: Some(12.0), round_time: Some(115), ..row(0, 10) },
+            TickRow { game_time: Some(10.0), round_start: Some(12.0), round_time: Some(115), ..row(0, 20) },
+            // Tick 4: game time moves on, the rules columns are missing -> round start carried over.
+            TickRow { game_time: Some(10.0625), ..row(4, 10) },
+            // Tick 8: no rows at all -> both carried over.
+        ];
+        fill_snapshots(&mut rounds, &players, &rows, &mut Dict::default());
+        let r = &rounds[0];
+        assert_eq!(r.ticks, vec![0, 4, 8]);
+        assert_eq!(r.game_times, vec![10_000, 10_063, 10_063]);
+        assert_eq!(r.round_starts, vec![12_000, 12_000, 12_000]);
+        assert_eq!(r.round_time, Some(115));
+        assert_eq!(r.bomb.blow_time, None);
+    }
+
+    #[test]
+    fn clock_is_zero_before_the_first_value_and_without_rules() {
+        let mut rounds = build_rounds(&[Start(0), end(8, 2)]);
+        let rows = vec![TickRow { game_time: Some(5.0), ..row(4, 10) }];
+        fill_snapshots(&mut rounds, &[player(0, 10)], &rows, &mut Dict::default());
+        let r = &rounds[0];
+        assert_eq!(r.game_times, vec![0, 5_000, 5_000], "nothing known at snapshot 0");
+        assert_eq!(r.round_starts, vec![0, 0, 0]);
+        assert_eq!(r.round_time, None);
+    }
+
+    #[test]
+    fn bomb_blow_time_is_taken_from_the_first_row_that_has_it() {
+        let mut rounds = build_rounds(&[Start(0), end(8, 2)]);
+        let rows = vec![
+            row(0, 10),
+            TickRow { c4_blow: Some(52.5), ..row(4, 10) },
+            TickRow { c4_blow: Some(99.0), ..row(8, 10) }, // a later value must not replace it
+        ];
+        fill_snapshots(&mut rounds, &[player(0, 10)], &rows, &mut Dict::default());
+        assert_eq!(rounds[0].bomb.blow_time, Some(52_500));
+    }
+
+    #[test]
+    fn clock_of_one_round_does_not_leak_into_the_next() {
+        let mut rounds = build_rounds(&[Start(0), end(4, 2), Start(8), end(12, 3)]);
+        let rows = vec![
+            TickRow { game_time: Some(1.0), round_start: Some(2.0), round_time: Some(115), c4_blow: Some(9.0), ..row(0, 10) },
+            TickRow { game_time: Some(30.0), round_start: Some(31.0), round_time: Some(90), ..row(8, 10) },
+        ];
+        fill_snapshots(&mut rounds, &[player(0, 10)], &rows, &mut Dict::default());
+        assert_eq!((rounds[0].round_time, rounds[0].bomb.blow_time), (Some(115), Some(9_000)));
+        assert_eq!((rounds[1].round_time, rounds[1].bomb.blow_time), (Some(90), None));
+        assert_eq!(rounds[1].game_times[0], 30_000, "the second round starts from its own game time");
+    }
+
+    #[test]
+    fn ammo_follows_the_active_weapon_and_is_minus_one_when_dead_or_unknown() {
+        let mut rounds = build_rounds(&[Start(0), end(12, 2)]);
+        let players = [player(0, 10), player(1, 20)];
+        let alive = |tick, clip, reserve| TickRow {
+            hp: Some(100), alive: Some(true), clip, reserve, ..row(tick, 10)
+        };
+        let rows = vec![
+            alive(0, Some(30), Some(90)),
+            alive(4, Some(29), Some(90)),
+            alive(8, None, None), // ammo not reported at this tick
+            TickRow { hp: Some(0), alive: Some(false), clip: Some(12), reserve: Some(40), ..row(12, 10) }, // dead
+        ];
+        fill_snapshots(&mut rounds, &players, &rows, &mut Dict::default());
+        let t = &rounds[0].tracks[0];
+        assert_eq!(t.clip, vec![30, 29, -1, -1]);
+        assert_eq!(t.reserve, vec![90, 90, -1, -1], "a dead player's stale ammo is not shown");
+        let absent = &rounds[0].tracks[1];
+        assert_eq!((absent.clip.clone(), absent.reserve.clone()), (vec![-1; 4], vec![-1; 4]), "no rows -> unknown");
     }
 
     #[test]

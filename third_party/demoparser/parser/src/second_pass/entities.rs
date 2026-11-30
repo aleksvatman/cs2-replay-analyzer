@@ -40,6 +40,7 @@ pub struct PlayerMetaData {
 pub enum EntityType {
     PlayerController,
     Rules,
+    PlantedC4,
     Projectile,
     Team,
     Normal,
@@ -79,6 +80,9 @@ impl<'a> SecondPassParser<'a> {
                 EntityCmd::Delete => {
                     self.projectiles.remove(&entity_id);
                     self.weapons.remove(&entity_id);
+                    if self.planted_c4_entity_id == Some(entity_id) {
+                        self.planted_c4_entity_id = None;
+                    }
                     if let Some(entry) = self.entities.get_mut(entity_id as usize) {
                         *entry = None;
                     }
@@ -345,6 +349,7 @@ impl<'a> SecondPassParser<'a> {
                 self.projectiles.insert(*entity_id);
             }
             EntityType::Rules => self.rules_entity_id = Some(*entity_id),
+            EntityType::PlantedC4 => self.planted_c4_entity_id = Some(*entity_id),
             EntityType::C4 => self.c4_entity_id = Some(*entity_id),
             _ => {}
         };
@@ -394,6 +399,7 @@ impl<'a> SecondPassParser<'a> {
         match class.name.as_str() {
             "CCSPlayerController" => return Ok(EntityType::PlayerController),
             "CCSGameRulesProxy" => return Ok(EntityType::Rules),
+            "CPlantedC4" => return Ok(EntityType::PlantedC4),
             "CCSTeam" => return Ok(EntityType::Team),
             "CC4" => return Ok(EntityType::C4),
             _ => {}
@@ -410,6 +416,7 @@ impl<'a> SecondPassParser<'a> {
 fn should_emit_prop_to_listen(prop_name: &str) -> bool {
     match prop_name.split(".").next() {
         Some("CCSGameRulesProxy") => return true,
+        Some("CPlantedC4") => return true,
         Some("CCSTeam") => return true,
         Some("CCSPlayerPawn") => return true,
         Some("CCSPlayerController") => return true,

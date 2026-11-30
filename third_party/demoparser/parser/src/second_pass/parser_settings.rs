@@ -77,6 +77,8 @@ pub struct SecondPassParser<'a> {
     pub game_events: Vec<GameEvent>,
     pub string_tables: Vec<StringTable>,
     pub rules_entity_id: Option<i32>,
+    /// Entity id of the planted bomb while it exists (set on creation, cleared on deletion).
+    pub planted_c4_entity_id: Option<i32>,
     pub c4_entity_id: Option<i32>,
     pub game_events_counter: AHashSet<String>,
     pub uniq_prop_names: AHashSet<String>,
@@ -258,6 +260,7 @@ impl<'a> SecondPassParser<'a> {
             parse_grenades: first_pass_output.settings.parse_grenades,
             parse_weapons: first_pass_output.settings.parse_weapons,
             rules_entity_id: None,
+            planted_c4_entity_id: None,
             convars: AHashMap::default(),
             chat_messages: vec![],
             item_drops: vec![],
