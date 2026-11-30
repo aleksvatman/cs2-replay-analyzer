@@ -52,6 +52,8 @@ impl VelocitySample {
 }
 
 pub struct SecondPassParser<'a> {
+    /// Cancellation flag from `ParserInputs::cancel`, checked once per frame in `start`.
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
     /// Per-player position history used by `collect_velocity`.
     pub velocity_history: AHashMap<u64, VelocitySample>,
     pub start_end_offset: Option<StartEndOffset>,
@@ -205,6 +207,7 @@ impl<'a> SecondPassParser<'a> {
         let debug = if args.len() > 2 { args[2] == "true" } else { false };
 
         Ok(SecondPassParser {
+            cancel: first_pass_output.settings.cancel.clone(),
             velocity_history: AHashMap::default(),
             uniq_prop_names: AHashSet::default(),
             parse_usercmd: contains_usercmd_prop(&first_pass_output.settings.wanted_player_props),

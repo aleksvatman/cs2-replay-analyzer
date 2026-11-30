@@ -11,7 +11,9 @@ use crate::models::{
 use crate::models::{Match, Player, Team, SCHEMA_VERSION};
 use ahash::AHashMap;
 use parser::first_pass::parser_settings::ParserInputs;
+use parser::first_pass::read_bits::DemoParserError;
 use parser::parse_demo::{Parser, ParsingMode};
+use crate::cancel::CancelToken;
 use parser::first_pass::prop_controller::{
     GAME_TIME_ID, INVENTORY_ID, IS_ALIVE_ID, PITCH_ID, PLAYER_X_ID, PLAYER_Y_ID, PLAYER_Z_ID, STEAMID_ID, TICK_ID,
     WEAPON_NAME_ID, YAW_ID,
@@ -23,7 +25,16 @@ use std::collections::BTreeMap;
 const DEFAULT_TICK_RATE: u32 = 64;
 
 /// Reads only the demo header (map name etc.).
+/// demoparser2 error -> ours; a stop requested through the token is `Cancelled`, not a failure.
+fn core_error(e: DemoParserError) -> ParseError {
+    match e {
+        DemoParserError::Cancelled => ParseError::Cancelled,
+        other => ParseError::Demo(format!("{other:?}")),
+    }
+}
+
 pub fn read_header(data: &[u8]) -> Result<BTreeMap<String, String>, ParseError> {
+    let cancel: Option<&CancelToken> = None;
     let huf = create_huffman_lookup_table();
     let inputs = ParserInputs {
         real_name_to_og_name: AHashMap::default(),
@@ -43,11 +54,12 @@ pub fn read_header(data: &[u8]) -> Result<BTreeMap<String, String>, ParseError> 
         order_by_steamid: false,
         list_props: false,
         fallback_bytes: None,
+        cancel: cancel.map(CancelToken::flag),
     };
     let mut parser = Parser::new(inputs, ParsingMode::ForceSingleThreaded);
     let out = parser
         .parse_demo(data)
-        .map_err(|e| ParseError::Demo(format!("{e:?}")))?;
+        .map_err(core_error)?;
     Ok(out.header.unwrap_or_default().into_iter().collect())
 }
 
@@ -214,11 +226,11 @@ fn round_event(e: &parser::second_pass::game_events::GameEvent) -> Option<RoundE
 
 /// Cheap pass: map, player roster and rounds (start/end/winner), without snapshots.
 pub fn read_match_info(data: &[u8]) -> Result<Match, ParseError> {
-    read_events_pass(data).map(|(m, _)| m)
+    read_events_pass(data, None).map(|(m, _)| m)
 }
 
 /// Pass 1: header, roster, rounds and the replay events.
-fn read_events_pass(data: &[u8]) -> Result<(Match, Vec<MatchEvent>), ParseError> {
+fn read_events_pass(data: &[u8], cancel: Option<&CancelToken>) -> Result<(Match, Vec<MatchEvent>), ParseError> {
     let huf = create_huffman_lookup_table();
     let inputs = ParserInputs {
         real_name_to_og_name: AHashMap::default(),
@@ -238,10 +250,11 @@ fn read_events_pass(data: &[u8]) -> Result<(Match, Vec<MatchEvent>), ParseError>
         order_by_steamid: false,
         list_props: false,
         fallback_bytes: None,
+        cancel: cancel.map(CancelToken::flag),
     };
     let out = Parser::new(inputs, ParsingMode::ForceSingleThreaded)
         .parse_demo(data)
-        .map_err(|e| ParseError::Demo(format!("{e:?}")))?;
+        .map_err(core_error)?;
 
     // End-of-match scoreboard first; the live roster covers demos without it.
     let source = if out.player_md.is_empty() { &out.roster } else { &out.player_md };
@@ -309,24 +322,37 @@ pub enum Stage {
 /// economy, bomb, grenades, statistics and the real tick rate. The demo is read three times
 /// (events, player state, projectiles): the demoparser2 core cannot collect events and entity
 /// state in one pass. `progress` is called at the start and end of each step.
-pub fn parse(data: &[u8], progress: &mut dyn FnMut(Progress)) -> Result<Match, ParseError> {
+///
+/// `cancel`: once the token is cancelled the parse stops (the vendored demoparser2 checks it per
+/// demo frame, this function between assembly steps) and returns `ParseError::Cancelled`.
+pub fn parse(
+    data: &[u8],
+    progress: &mut dyn FnMut(Progress),
+    cancel: Option<&CancelToken>,
+) -> Result<Match, ParseError> {
     let mut report = |stage, percent| progress(Progress { stage, percent });
+    let check = || cancel.map_or(Ok(()), CancelToken::check);
+    check()?;
     report(Stage::Events, 0);
-    let (mut m, events) = read_events_pass(data)?;
+    let (mut m, events) = read_events_pass(data, cancel)?;
     if m.rounds.is_empty() {
         report(Stage::Done, 100);
         return Ok(m);
     }
     report(Stage::Players, 30);
-    let rows = read_tick_rows(data, snapshot_ticks(&m.rounds))?;
+    let rows = read_tick_rows(data, snapshot_ticks(&m.rounds), cancel)?;
     report(Stage::Grenades, 65);
-    let points = read_projectiles(data)?;
+    let points = read_projectiles(data, cancel)?;
     report(Stage::Assemble, 90);
     m.tick_rate = derive_tick_rate(&rows, &m.rounds);
     let mut dict = Dict::default();
+    check()?;
     fill_snapshots(&mut m.rounds, &m.players, &rows, &mut dict);
+    check()?;
     fill_events(&mut m.rounds, &m.players, &events, &mut dict);
+    check()?;
     fill_grenades(&mut m.rounds, &m.players, &points, &events);
+    check()?;
     m.weapons = dict.names;
     m.stats = crate::stats::fill_stats(&mut m.rounds, m.players.len(), m.tick_rate);
     report(Stage::Done, 100);
@@ -339,7 +365,7 @@ const TICK_PROPS: [&str; 11] = [
     "X", "Y", "Z", "pitch", "yaw", "health", "team_num", "balance", "armor_value", "has_helmet", "has_defuser",
 ];
 
-fn read_tick_rows(data: &[u8], ticks: Vec<i32>) -> Result<Vec<TickRow>, ParseError> {
+fn read_tick_rows(data: &[u8], ticks: Vec<i32>, cancel: Option<&CancelToken>) -> Result<Vec<TickRow>, ParseError> {
     use parser::maps::FRIENDLY_NAMES_MAPPING as FRIENDLY;
     let huf = create_huffman_lookup_table();
     let og = |name: &str| FRIENDLY.get(name).map_or(name.to_string(), |o| o.to_string());
@@ -364,10 +390,11 @@ fn read_tick_rows(data: &[u8], ticks: Vec<i32>) -> Result<Vec<TickRow>, ParseErr
         order_by_steamid: false,
         list_props: false,
         fallback_bytes: None,
+        cancel: cancel.map(CancelToken::flag),
     };
     let out = Parser::new(inputs, ParsingMode::ForceSingleThreaded)
         .parse_demo(data)
-        .map_err(|e| ParseError::Demo(format!("{e:?}")))?;
+        .map_err(core_error)?;
 
     let named = |friendly: &str| out.prop_controller.name_to_id.get(&og(friendly)).and_then(|id| out.df.get(id));
     let col = |id: u32| out.df.get(&id);
@@ -447,7 +474,7 @@ fn texts(c: Option<&PropColumn>, i: usize) -> Vec<String> {
 }
 
 /// Pass 3: every grenade projectile on every tick (all ticks; filtered to rounds later).
-fn read_projectiles(data: &[u8]) -> Result<Vec<ProjPoint>, ParseError> {
+fn read_projectiles(data: &[u8], cancel: Option<&CancelToken>) -> Result<Vec<ProjPoint>, ParseError> {
     use parser::first_pass::prop_controller::{ENTITY_ID_ID, GRENADE_TYPE_ID, GRENADE_X, GRENADE_Y, GRENADE_Z};
     let huf = create_huffman_lookup_table();
     let inputs = ParserInputs {
@@ -468,10 +495,11 @@ fn read_projectiles(data: &[u8]) -> Result<Vec<ProjPoint>, ParseError> {
         order_by_steamid: false,
         list_props: false,
         fallback_bytes: None,
+        cancel: cancel.map(CancelToken::flag),
     };
     let out = Parser::new(inputs, ParsingMode::ForceSingleThreaded)
         .parse_demo(data)
-        .map_err(|e| ParseError::Demo(format!("{e:?}")))?;
+        .map_err(core_error)?;
     // Note: `out.projectiles` stays empty in the core; the data is in the dataframe columns.
     let col = |id: u32| out.df.get(&id).and_then(|c| c.data.as_ref());
     let (Some(VarVec::String(ty)), Some(VarVec::I32(tick)), Some(VarVec::I32(ent)), Some(VarVec::U64(sid))) =

@@ -93,6 +93,11 @@ impl<'a> FirstPassParser<'a> {
         let mut reuseable_buffer = vec![0_u8; 100_000];
         // Loop that goes trough the entire file
         loop {
+            if let Some(cancel) = &self.settings.cancel {
+                if cancel.load(std::sync::atomic::Ordering::Relaxed) {
+                    return Err(DemoParserError::Cancelled);
+                }
+            }
             // Need at least a few bytes to read frame header (3 varints, minimum 1 byte each)
             if self.ptr + 3 > demo_bytes.len() {
                 break;

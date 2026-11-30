@@ -46,6 +46,7 @@ fn main() {
         order_by_steamid: false,
         list_props: false,
         fallback_bytes: None,
+        cancel: None,
     };
     let out = Parser::new(inputs, ParsingMode::ForceSingleThreaded).parse_demo(&mmap).unwrap();
     let mut ids: Vec<_> = out.df.keys().copied().collect();

@@ -8,12 +8,14 @@
 //! The API is synchronous and CPU-heavy: the caller picks the thread. There is no networking
 //! and no platform code, so the same crate builds for the server and for iOS.
 
+pub mod cancel;
 pub mod error;
 pub mod extract;
 pub mod models;
 pub mod parse_demo;
 pub mod stats;
 
+pub use cancel::CancelToken;
 pub use error::ParseError;
 pub use models::Match;
 pub use parse_demo::{Progress, Stage};
@@ -32,12 +34,23 @@ const DEMO_MAGIC: &[u8] = b"PBDEMS2\0";
 /// slices unchecked), so panics are caught and turned into `ParseError::Demo`; this relies on
 /// unwinding, so builds that embed the crate (e.g. `ios-bridge`) must not use `panic = "abort"`.
 pub fn parse_bytes(data: &[u8], progress: Option<ProgressFn>) -> Result<Match, ParseError> {
+    parse_bytes_cancellable(data, progress, None)
+}
+
+/// `parse_bytes` that can be stopped: cancel `cancel` (from any thread) and the parse returns
+/// `Err(ParseError::Cancelled)` within a demo frame or so, dropping everything it built. A token
+/// that is already cancelled makes the call return immediately.
+pub fn parse_bytes_cancellable(
+    data: &[u8],
+    progress: Option<ProgressFn>,
+    cancel: Option<&CancelToken>,
+) -> Result<Match, ParseError> {
     if !data.starts_with(DEMO_MAGIC) {
         return Err(ParseError::Demo("not a CS2 demo (bad header magic)".into()));
     }
     let run = || match progress {
-        Some(cb) => parse_demo::parse(data, cb),
-        None => parse_demo::parse(data, &mut |_| {}),
+        Some(cb) => parse_demo::parse(data, cb, cancel),
+        None => parse_demo::parse(data, &mut |_| {}, cancel),
     };
     std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)).unwrap_or_else(|payload| {
         let msg = payload
@@ -53,10 +66,19 @@ pub fn parse_bytes(data: &[u8], progress: Option<ProgressFn>) -> Result<Match, P
 /// pressure instead of the process holding the whole demo in RAM. The file must not be
 /// modified while parsing.
 pub fn parse_file(path: &Path, progress: Option<ProgressFn>) -> Result<Match, ParseError> {
+    parse_file_cancellable(path, progress, None)
+}
+
+/// `parse_file` with a `CancelToken` (see `parse_bytes_cancellable`).
+pub fn parse_file_cancellable(
+    path: &Path,
+    progress: Option<ProgressFn>,
+    cancel: Option<&CancelToken>,
+) -> Result<Match, ParseError> {
     let file = std::fs::File::open(path)?;
     // Safety: read-only mapping; the documented contract is that the file is not modified.
     let map = unsafe { memmap2::MmapOptions::new().map(&file)? };
-    parse_bytes(&map, progress)
+    parse_bytes_cancellable(&map, progress, cancel)
 }
 
 /// Compact JSON (no whitespace), the format described in `docs/format.md`.

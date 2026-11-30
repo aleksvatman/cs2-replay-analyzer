@@ -41,6 +41,9 @@ pub struct ParserInputs<'a> {
     pub order_by_steamid: bool,
     pub list_props: bool,
     pub fallback_bytes: Option<Vec<u8>>,
+    /// Set to `true` from another thread to stop the parse: both frame loops check it once per
+    /// frame and return `DemoParserError::Cancelled` (local change, see README).
+    pub cancel: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }
 
 pub struct FirstPassParser<'a> {
