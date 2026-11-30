@@ -41,13 +41,13 @@ fn main() {
     let f = |id| match col(id) { Some(VarVec::F32(v)) => v.clone(), _ => vec![] };
     let (x, y, z) = (f(GRENADE_X), f(GRENADE_Y), f(GRENADE_Z));
     let mut counts: std::collections::BTreeMap<String, (usize, usize)> = Default::default();
-    for i in 0..ty.len() {
-        let e = counts.entry(ty[i].clone().unwrap_or_default()).or_default();
+    for (i, kind) in ty.iter().enumerate() {
+        let e = counts.entry(kind.clone().unwrap_or_default()).or_default();
         e.0 += 1;
-        if x.get(i).map_or(false, |v| v.is_some()) { e.1 += 1; }
+        if x.get(i).is_some_and(|v| v.is_some()) { e.1 += 1; }
     }
     println!("{} rows; type -> (rows, rows with coords) {:?}", ty.len(), counts);
-    let first = (0..ty.len()).find(|&i| x.get(i).map_or(false, |v| v.is_some())).unwrap();
+    let first = (0..ty.len()).find(|&i| x.get(i).is_some_and(|v| v.is_some())).unwrap();
     println!("first entity {:?} type {:?} thrower {:?}", ent[first], ty[first], sid[first]);
     for i in (0..ty.len()).filter(|&i| ent[i] == ent[first]).take(45) {
         println!("{:?} {:?} {:?} {:?}", tick[i], x[i], y[i], z[i]);

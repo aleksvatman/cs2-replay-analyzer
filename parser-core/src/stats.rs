@@ -101,7 +101,7 @@ pub fn fill_stats(rounds: &mut [Round], players: usize, tick_rate: u32) -> Stats
             s[p].kast = s[p].kills > 0
                 || s[p].assists > 0
                 || died.is_none()
-                || died.map_or(false, |&(t, _, k)| traded(p, t, k));
+                || died.is_some_and(|&(t, _, k)| traded(p, t, k));
             totals[p].rounds += 1;
             kast_rounds[p] += s[p].kast as u32;
         }

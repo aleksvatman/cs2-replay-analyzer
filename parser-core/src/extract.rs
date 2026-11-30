@@ -96,7 +96,7 @@ pub fn derive_tick_rate(rows: &[TickRow], rounds: &[Round]) -> u32 {
     let limit = rounds.first().map_or(i32::MAX, |r| r.end_tick);
     let mut timed = rows.iter().filter(|r| r.tick <= limit).filter_map(|r| Some((r.tick, r.game_time?)));
     let Some(first) = timed.next() else { return DEFAULT_TICK_RATE };
-    let Some(last) = timed.last() else { return DEFAULT_TICK_RATE };
+    let Some(last) = timed.next_back() else { return DEFAULT_TICK_RATE };
     let (dt, dg) = ((last.0 - first.0) as f32, last.1 - first.1);
     if dt <= 0.0 || dg <= 0.0 {
         return DEFAULT_TICK_RATE;
@@ -148,7 +148,7 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
         let buy_idx = round
             .ticks
             .iter()
-            .rposition(|&t| round.freeze_end_tick.map_or(true, |f| t <= f))
+            .rposition(|&t| round.freeze_end_tick.is_none_or(|f| t <= f))
             .unwrap_or(0);
 
         for p in 0..players.len() {
@@ -159,7 +159,7 @@ pub fn fill_snapshots(rounds: &mut [Round], players: &[Player], rows: &[TickRow]
             let mut money = 0;
             for (i, &tick) in round.ticks.iter().enumerate() {
                 let row = by_key.get(&(tick, p)).copied();
-                let alive = row.map_or(false, |r| r.alive.unwrap_or(true) && r.hp.unwrap_or(0) > 0);
+                let alive = row.is_some_and(|r| r.alive.unwrap_or(true) && r.hp.unwrap_or(0) > 0);
                 if let Some(r) = row {
                     if let (Some(x), Some(y), Some(z)) = (r.x, r.y, r.z) {
                         pos = [x, y, z];
@@ -443,7 +443,7 @@ pub fn fill_grenades(rounds: &mut [Round], players: &[Player], points: &[ProjPoi
         let mut end_pos = last.pos;
         let mut area: Option<Area> = None;
         let near = |t: i32| t >= first.tick - 1 && t <= last.tick + 2;
-        let find = |pred: &dyn Fn(&MatchEvent) -> bool| events.iter().position(|e| pred(e));
+        let find = |pred: &dyn Fn(&MatchEvent) -> bool| events.iter().position(pred);
         match first.kind {
             ProjKind::He | ProjKind::Flash | ProjKind::Smoke => {
                 let hit = find(&|e| matches!(e, MatchEvent::Detonate { kind, entity, tick, .. }

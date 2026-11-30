@@ -91,7 +91,7 @@ fn grenades_match_the_demo_events() {
         assert!(g.ticks.windows(2).all(|w| w[1] - w[0] <= 3));
         if let Some(a) = &g.area {
             assert_eq!(a.start_tick, g.end_tick);
-            assert!(a.end_tick.map_or(true, |e| e > a.start_tick));
+            assert!(a.end_tick.is_none_or(|e| e > a.start_tick));
         }
     }
 }
@@ -174,9 +174,9 @@ fn every_reference_points_to_something() {
         }
         assert!(r.events.blinds.iter().all(|b| valid(b.1) && b.2 < np as u32 && b.0 >= lo));
         let b = &r.bomb;
-        assert!(b.planter.map_or(true, |p| (p as i32) < np) && b.defuser.map_or(true, |p| (p as i32) < np));
+        assert!(b.planter.is_none_or(|p| (p as i32) < np) && b.defuser.is_none_or(|p| (p as i32) < np));
         assert!(b.carrier.iter().all(|c| valid(c.1)));
-        assert!(b.plant_tick.map_or(true, |t| t >= lo && t <= next.max(hi)), "plant {:?} round {}", b.plant_tick, r.number);
+        assert!(b.plant_tick.is_none_or(|t| t >= lo && t <= next.max(hi)), "plant {:?} round {}", b.plant_tick, r.number);
         for g in &r.grenades {
             assert!((g.thrower as i32) < np && g.throw_tick >= lo && g.throw_tick <= next.max(hi));
         }
