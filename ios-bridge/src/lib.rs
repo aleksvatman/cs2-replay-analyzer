@@ -19,7 +19,7 @@ use std::path::Path;
 
 use flate2::write::GzEncoder;
 use flate2::Compression;
-use parser_core::{Progress, Stage};
+use parser_core::{CancelToken, ParseError, Progress, Stage};
 
 thread_local! {
     static LAST_ERROR: RefCell<Option<CString>> = const { RefCell::new(None) };
@@ -49,6 +49,9 @@ pub enum Cs2Status {
     /// A panic unwound out of this function despite the inner `catch_unwind` (should not
     /// happen; kept as a last resort so the app gets an error code instead of a crash).
     InternalPanic = 4,
+    /// The parse was stopped through its `Cs2CancelToken`. Not a failure: no output file was
+    /// written (an existing file at `out_path` is left as it was).
+    Cancelled = 5,
 }
 
 /// Progress stages reported to `progress_cb`, matching `parser_core::Stage`.
@@ -74,6 +77,46 @@ impl From<Stage> for Cs2Stage {
     }
 }
 
+/// Opaque handle for cancelling a running `cs2_parse_file` from another thread. Create with
+/// `cs2_cancel_token_new`, pass to `cs2_parse_file`, call `cs2_cancel_token_cancel` from any thread
+/// to stop that parse, and release with `cs2_cancel_token_free` once the parse call has returned.
+pub struct Cs2CancelToken {
+    inner: CancelToken,
+}
+
+/// Creates a token (not cancelled). Never returns null. Free it with `cs2_cancel_token_free`.
+#[no_mangle]
+pub extern "C" fn cs2_cancel_token_new() -> *mut Cs2CancelToken {
+    Box::into_raw(Box::new(Cs2CancelToken {
+        inner: CancelToken::new(),
+    }))
+}
+
+/// Requests cancellation of the parse using `token`; safe to call from any thread, repeatedly, and
+/// before or after the parse call (a token cancelled before the call makes it return `Cancelled`
+/// at once). Null is a no-op. There is no way to undo it: use a new token for the next parse.
+///
+/// # Safety
+/// `token` must be null or a pointer from `cs2_cancel_token_new` that has not been freed.
+#[no_mangle]
+pub unsafe extern "C" fn cs2_cancel_token_cancel(token: *const Cs2CancelToken) {
+    if let Some(token) = token.as_ref() {
+        token.inner.cancel();
+    }
+}
+
+/// Frees a token. Null is a no-op. Freeing the same pointer twice, or while a
+/// `cs2_parse_file` using it is still running, is undefined behavior.
+///
+/// # Safety
+/// `token` must be null or a pointer from `cs2_cancel_token_new` that has not been freed yet.
+#[no_mangle]
+pub unsafe extern "C" fn cs2_cancel_token_free(token: *mut Cs2CancelToken) {
+    if !token.is_null() {
+        drop(Box::from_raw(token));
+    }
+}
+
 /// `progress_cb(stage, percent, user_data)`; `user_data` is passed through unchanged (the
 /// Swift side boxes an `AsyncStream` continuation in it). Called at step boundaries only, not
 /// continuously — the demoparser2 core gives no hook inside a pass.
@@ -90,15 +133,19 @@ pub type Cs2ProgressCallback =
 /// # Safety
 /// `path` and `out_path` must be valid, NUL-terminated UTF-8 C strings for the duration of the
 /// call. `user_data` is passed to `progress_cb` as-is and otherwise untouched by this function.
+/// `cancel` is null (not cancellable) or a token from `cs2_cancel_token_new` that outlives the call;
+/// once it is cancelled the call returns `Cancelled` shortly (within a demo frame while reading,
+/// or before the output file is created) and writes no output.
 #[no_mangle]
 pub unsafe extern "C" fn cs2_parse_file(
     path: *const c_char,
     out_path: *const c_char,
     progress_cb: Cs2ProgressCallback,
     user_data: *mut c_void,
+    cancel: *const Cs2CancelToken,
 ) -> i32 {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        run_parse_file(path, out_path, progress_cb, user_data)
+        run_parse_file(path, out_path, progress_cb, user_data, cancel)
     }));
 
     match result {
@@ -120,7 +167,9 @@ unsafe fn run_parse_file(
     out_path: *const c_char,
     progress_cb: Cs2ProgressCallback,
     user_data: *mut c_void,
+    cancel: *const Cs2CancelToken,
 ) -> Cs2Status {
+    let cancel: Option<&CancelToken> = cancel.as_ref().map(|t| &t.inner);
     let path = match c_str_to_path(path) {
         Some(p) => p,
         None => {
@@ -152,14 +201,25 @@ unsafe fn run_parse_file(
         }
     };
 
-    let parsed = parser_core::parse_file(&path, Some(&mut on_progress));
+    let parsed = parser_core::parse_file_cancellable(&path, Some(&mut on_progress), cancel);
     let m = match parsed {
         Ok(m) => m,
+        Err(ParseError::Cancelled) => {
+            set_last_error(ParseError::Cancelled.to_string());
+            return Cs2Status::Cancelled;
+        }
         Err(e) => {
             set_last_error(e.to_string());
             return Cs2Status::ParseFailed;
         }
     };
+
+    // The parse can finish just as cancellation is requested: honour it before touching the
+    // output (nothing is created or overwritten for a cancelled call).
+    if cancel.is_some_and(CancelToken::is_cancelled) {
+        set_last_error(ParseError::Cancelled.to_string());
+        return Cs2Status::Cancelled;
+    }
 
     let file = match File::create(&out_path) {
         Ok(f) => f,

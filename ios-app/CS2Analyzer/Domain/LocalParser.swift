@@ -64,7 +64,8 @@ enum LocalParser {
                         let parsedStage = ParseStage(rawValue: stage) ?? .events
                         box.callback(ParseProgress(stage: parsedStage, percent: Int(percent)))
                     },
-                    userData
+                    userData,
+                    nil  // токен отмены подключается в этапе N4
                 )
             }
         }

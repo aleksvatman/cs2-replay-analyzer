@@ -11,7 +11,7 @@ int main(int argc, char **argv) {
         return 2;
     }
 
-    int status = cs2_parse_file(argv[1], argv[2], NULL, NULL);
+    int status = cs2_parse_file(argv[1], argv[2], NULL, NULL, NULL);
     if (status != 0) {
         char *err = cs2_last_error();
         fprintf(stderr, "cs2_parse_file failed: status=%d error=%s\n", status, err ? err : "(none)");
