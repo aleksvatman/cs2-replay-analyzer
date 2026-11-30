@@ -20,8 +20,15 @@ pub fn check_invariants(m: &Match) {
         assert!(r.ticks.windows(2).all(|w| w[1] - w[0] == 4), "{ctx}: step 4");
         assert_eq!((r.tracks.len(), r.teams.len(), r.summary.len()), (np, np, np), "{ctx}");
         for t in &r.tracks {
-            for len in [t.x.len(), t.y.len(), t.z.len(), t.yaw.len(), t.pitch.len(), t.hp.len(), t.money.len()] {
+            for len in [t.x.len(), t.y.len(), t.z.len(), t.yaw.len(), t.pitch.len(), t.hp.len(), t.money.len(), t.clip.len(), t.reserve.len()] {
                 assert_eq!(len, n, "{ctx}: array length");
+            }
+            // Ammo: -1 means unknown or dead; the game's own values are never below that.
+            assert!(t.clip.iter().chain(&t.reserve).all(|&a| a >= -1), "{ctx}: ammo");
+            for k in 0..n {
+                if t.hp[k] == 0 {
+                    assert_eq!((t.clip[k], t.reserve[k]), (-1, -1), "{ctx}: a dead player has no ammo");
+                }
             }
             assert!(t.hp.iter().all(|h| (0..=100).contains(h)), "{ctx}: hp");
             assert!(t.yaw.iter().all(|a| (-1800..=1800).contains(a)), "{ctx}: yaw");
@@ -34,6 +41,35 @@ pub fn check_invariants(m: &Match) {
             if let Some(d) = t.hp.iter().skip(1).position(|&h| h == 0) {
                 assert!(t.hp[d + 1..].iter().all(|&h| h == 0), "{ctx}: respawn");
             }
+        }
+
+        // In-game clock: aligned with the snapshots and never going back in time.
+        assert_eq!((r.game_times.len(), r.round_starts.len()), (n, n), "{ctx}: clock arrays");
+        assert!(r.game_times.windows(2).all(|w| w[1] >= w[0]), "{ctx}: game time goes back");
+        assert!(r.round_starts.windows(2).all(|w| w[1] >= w[0]), "{ctx}: round start goes back");
+        assert!(r.round_time.is_some_and(|t| t > 0), "{ctx}: round time");
+        // At the end of the freeze time the live phase starts: the round start time lies between
+        // the game time of the snapshot at/before the freeze end and the next one.
+        if let Some(f) = r.freeze_end_tick {
+            let i0 = (((f - r.start_tick) / 4) as usize).min(n - 1);
+            let i1 = (i0 + 1).min(n - 1);
+            let start = r.round_starts[i0];
+            assert!(r.game_times[i0] <= start && start <= r.game_times[i1], "{ctx}: round start {start} outside {}..{}", r.game_times[i0], r.game_times[i1]);
+        }
+        // Planted bomb: the game's explosion time is read from the demo; here it is 40 s after the
+        // plant (to within one snapshot, 62.5 ms) on every demo we have.
+        if let (Some(plant), Some(blow)) = (r.bomb.plant_tick, r.bomb.blow_time) {
+            if plant <= r.end_tick {
+                let left = blow - r.game_times[((plant - r.start_tick) / 4) as usize];
+                assert!((39_900..=40_100).contains(&left), "{ctx}: bomb countdown at the plant snapshot is {left} ms");
+            }
+        }
+        // The explosion time exists only after a plant, and is read whenever a snapshot follows it
+        // (a bomb planted after the round ended has no snapshot, hence no blow time).
+        match r.bomb.plant_tick {
+            None => assert!(r.bomb.blow_time.is_none(), "{ctx}: blow time without a plant"),
+            Some(plant) if plant + 4 <= r.end_tick => assert!(r.bomb.blow_time.is_some(), "{ctx}: planted but no blow time"),
+            Some(_) => {}
         }
 
         // Events.

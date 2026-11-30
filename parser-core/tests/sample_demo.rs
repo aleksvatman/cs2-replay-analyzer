@@ -195,3 +195,29 @@ fn shared_invariants_hold() {
     let Some(path) = demo() else { return };
     common::check_invariants(&parser_core::parse_file(&path, None).unwrap());
 }
+
+/// The in-game timer inputs of the sample demo, checked against values read independently from the
+/// game rules (`m_fRoundStartTime`, `m_iRoundTime`) and the 40 s bomb timer.
+#[test]
+fn game_clock_matches_the_game_rules() {
+    let Some(path) = demo() else {
+        eprintln!("skipped: no samples/test_demo.dem");
+        return;
+    };
+    let m = parser_core::parse_file(&path, None).unwrap();
+    assert!(m.rounds.iter().all(|r| r.round_time == Some(115)), "every round is 115 s long");
+
+    // Round 2: freeze ends at tick 10699 = snapshot (10699 - 9419) / 4 = 320, where the game rules say
+    // `m_fRoundStartTime` = 236.921875 s and the game time is the same instant.
+    let r2 = &m.rounds[1];
+    assert_eq!((r2.start_tick, r2.freeze_end_tick), (9419, Some(10699)));
+    assert_eq!((r2.game_times[320], r2.round_starts[320]), (236_922, 236_922));
+    // Freeze time lasts 20 s of game time: 1280 ticks at 64 per second.
+    assert_eq!(r2.round_starts[320] - r2.game_times[0], 20_000);
+
+    // Round 1: planted at tick 8259 (snapshot (8259 - 67) / 4 = 2048), exploding 40 s after the plant.
+    let r1 = &m.rounds[0];
+    assert_eq!(r1.bomb.plant_tick, Some(8259));
+    assert_eq!(r1.bomb.blow_time, Some(r1.game_times[2048] + 40_000));
+}
+

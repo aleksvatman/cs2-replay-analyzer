@@ -286,6 +286,8 @@ pub static TYPEHM: phf::Map<&'static str, PropType> = phf_map! {
     "CCSTeam.m_scoreSecondHalf" => PropType::Team,
     "CCSTeam.m_scoreOvertime" => PropType::Team,
     "CCSTeam.m_szClanTeamname" => PropType::Team,
+    // PLANTED BOMB (local addition, see third_party/demoparser/README.md)
+    "CPlantedC4.m_flC4Blow" => PropType::PlantedC4,
     // RULES
     "CCSGameRulesProxy.CCSGameRules.m_bFreezePeriod"=> PropType::Rules,
     "CCSGameRulesProxy.CCSGameRules.m_bWarmupPeriod" => PropType::Rules,

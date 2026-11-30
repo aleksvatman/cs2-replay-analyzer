@@ -417,6 +417,7 @@ impl PropController {
         };
         let mut prefix_type = match prop_name.split(".").next() {
             Some("CCSGameRulesProxy") => Some(PropType::Rules),
+            Some("CPlantedC4") => Some(PropType::PlantedC4),
             Some("CCSTeam") => Some(PropType::Team),
             Some("CCSPlayerPawn") => Some(PropType::Player),
             Some("CCSPlayerController") => Some(PropType::Controller),
@@ -638,6 +639,11 @@ pub fn split_weapon_prefix_from_prop_name(full_name: &str) -> String {
 
 pub fn is_grenade_or_weapon(full_name: &str) -> bool {
     let split_at_dot: Vec<&str> = full_name.split(".").collect();
+    // The planted bomb has "C4" in its name but is its own entity with its own props
+    // (local change, see third_party/demoparser/README.md).
+    if split_at_dot[0] == "CPlantedC4" {
+        return false;
+    }
     let is_weapon_prop = (split_at_dot[0].contains("Weapon") || split_at_dot[0].contains("AK")) && !split_at_dot[0].contains("Player")
         || split_at_dot[0].contains("Knife")
         || split_at_dot[0].contains("CDEagle")
