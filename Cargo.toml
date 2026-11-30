@@ -1,3 +1,5 @@
 [workspace]
 resolver = "2"
 members = ["parser-core", "server", "ios-bridge"]
+# vendored third-party code: used as path dependencies, but not built/tested/linted as part of the workspace
+exclude = ["third_party"]

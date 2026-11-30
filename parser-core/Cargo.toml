@@ -4,8 +4,9 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-# demoparser2 core; pinned to a commit because the crate is not published on crates.io
-parser = { git = "https://github.com/LaihoE/demoparser", rev = "ea9a82bff5118d97de64d9384837294e210e5739" }
+# demoparser2 core, vendored in third_party/demoparser (not published on crates.io; see the
+# README there for the origin commit and local changes)
+parser = { path = "../third_party/demoparser/parser" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 memmap2 = "0.9"

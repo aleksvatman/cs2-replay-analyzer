@@ -1,0 +1,27 @@
+# demoparser2 (vendored)
+
+Vendored copy of the `parser` and `csgoproto` crates from https://github.com/LaihoE/demoparser
+(MIT, see `LICENSE`), commit `ea9a82bff5118d97de64d9384837294e210e5739`. Used by `parser-core` as
+path dependencies. The crates are not published on crates.io, and the project needs to change
+them (cancelling a parse, stage N2 of `next-plan.md`).
+
+## Differences from upstream
+
+- `csgoproto/build.rs` removed. Upstream clones the *current* `GameTracking-CS2` on every build
+  and regenerates `src/protobuf.rs`, so builds on different days could differ. Here
+  `csgoproto/src/protobuf.rs` is committed as generated from `GameTracking-CS2` commit
+  `cce7bf1f190144c1c08fb0fe75fd3c9514f2637f` (the commit the server was tested with; the previous
+  `PROTO_COMMIT` of the `Dockerfile`). `prost-build` is no longer a build dependency.
+- Removed: `csgoproto/src/main.rs` and `csgoproto/src/parser.rs` (the generator tool for
+  `maps.rs`/`message_type.rs`), `parser/src/bin/` (benchmark), `[profile.*]` sections of both
+  `Cargo.toml` (ignored in non-root packages anyway), the sample demo, benchmarks and docs.
+- Excluded from the workspace (`exclude = ["third_party"]` in the root `Cargo.toml`), so
+  `cargo test --workspace` and `clippy` do not touch this code. Upstream tests in
+  `parser/src/e2e_test.rs` need `test_demo.dem` next to the crate and are not run.
+- Further local changes are listed here: (none yet).
+
+## Updating
+
+To move to a newer demoparser2: copy the two crates again, redo the changes above, regenerate
+`protobuf.rs` with `prost-build` from a chosen `GameTracking-CS2` commit, and re-apply the local
+changes from the list.
