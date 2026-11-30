@@ -18,7 +18,13 @@ them (cancelling a parse, stage N2 of `next-plan.md`).
 - Excluded from the workspace (`exclude = ["third_party"]` in the root `Cargo.toml`), so
   `cargo test --workspace` and `clippy` do not touch this code. Upstream tests in
   `parser/src/e2e_test.rs` need `test_demo.dem` next to the crate and are not run.
-- Further local changes are listed here: (none yet).
+- Cancellation (stage N2): `ParserInputs.cancel: Option<Arc<AtomicBool>>`, a new
+  `DemoParserError::Cancelled`, and one relaxed atomic load per demo frame at the top of the two
+  frame loops (`first_pass/parser.rs` `FirstPassParser::parse_demo` and `second_pass/parser.rs`
+  `SecondPassParser::start`; the second-pass parser copies the flag from the settings). All
+  `ParserInputs` literals got `cancel: None`. No behaviour change when the flag is `None`/unset;
+  full-match parse time unchanged within noise. Tests: `parser-core/tests/cancel.rs`.
+- Any further local change must be listed here.
 
 ## Updating
 

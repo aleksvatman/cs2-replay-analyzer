@@ -62,6 +62,7 @@ mod tests {
             order_by_steamid: false,
             list_props: false,
             fallback_bytes: None,
+            cancel: None,
         };
         let mut first_pass = FirstPassParser::new(&settings);
         first_pass.cls_by_id = Some(Arc::new(vec![]));

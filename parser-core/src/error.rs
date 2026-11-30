@@ -4,6 +4,8 @@ use std::fmt;
 pub enum ParseError {
     Io(std::io::Error),
     Demo(String),
+    /// The parse was stopped through its `CancelToken`; not a failure of the demo.
+    Cancelled,
 }
 
 impl fmt::Display for ParseError {
@@ -11,6 +13,7 @@ impl fmt::Display for ParseError {
         match self {
             ParseError::Io(e) => write!(f, "io error: {e}"),
             ParseError::Demo(e) => write!(f, "demo parse error: {e}"),
+            ParseError::Cancelled => write!(f, "parse cancelled"),
         }
     }
 }

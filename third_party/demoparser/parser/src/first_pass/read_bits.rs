@@ -218,6 +218,8 @@ pub enum DemoParserError {
     FieldNoDecoder,
     OutOfBitsError,
     OutOfBytesError,
+    /// Parsing was stopped by the caller through `ParserInputs::cancel` (local change, see README).
+    Cancelled,
     FailedByteRead(String),
     UnknownPathOP,
     EntityNotFound,
