@@ -90,7 +90,9 @@ struct ReplayView: View {
             }
         }
         .padding()
-        .navigationTitle("Повтор — раунд \(round.number)")
+        // Заголовок экрана не нужен: освобождаем место под радар. Название раунда видно в кнопке «назад».
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
@@ -133,13 +135,16 @@ struct ReplayView: View {
     /// Радар с лентой убийств поверх и управление под ним.
     private func radarWithControls(calibration: RadarCalibration, image: UIImage) -> some View {
         VStack(spacing: 12) {
+            // Лента убийств прижата к правому краю всей области радара (в портрете — к краю экрана,
+            // как карточки, в ландшафте — к краю карточек справа), а не к краю квадрата самого радара:
+            // радар по центру, поэтому у квадрата по бокам остаётся пустое место.
             ZStack(alignment: .topTrailing) {
                 radar(calibration: calibration, image: image)
+                    .frame(maxWidth: .infinity)
                 if round.events.kills.contains(where: { $0.tick <= clock.tick }) {
                     killFeed
                         .padding(10)
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                        .padding(8)
                 }
             }
             .frame(maxHeight: .infinity)

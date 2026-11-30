@@ -85,11 +85,12 @@ final class ReplayUITests: XCTestCase {
     /// Либо сама картинка радара, либо явное предупреждение об её отсутствии — падать
     /// в любом случае не должно (см. `Resources/Maps/README.md`).
     private func waitForRadarScreen(_ app: XCUIApplication) {
-        let radarTitle = app.navigationBars["Повтор — раунд 1"]
+        // Заголовка «Повтор — раунд N» больше нет; экран повтора узнаём по кнопке воспроизведения.
+        let playButton = app.buttons["replay-play-pause"]
         let missingImageWarning = app.staticTexts["Нет картинки радара"]
         let missingCalibrationWarning = app.staticTexts["Нет калибровки радара"]
         XCTAssertTrue(
-            radarTitle.waitForExistence(timeout: 5)
+            playButton.waitForExistence(timeout: 5)
             || missingImageWarning.waitForExistence(timeout: 1)
             || missingCalibrationWarning.waitForExistence(timeout: 1)
         )
