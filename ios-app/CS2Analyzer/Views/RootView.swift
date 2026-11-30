@@ -33,6 +33,20 @@ struct RootView: View {
                 )
             }
         }
+        // После выбора матча список скрыт и сам не открывается (например, при повороте экрана, когда
+        // `.all` показывал его поверх повтора); открыть его можно кнопкой в навигационной панели.
+        .onChange(of: selection) { _, newValue in
+            if newValue != nil { columnVisibility = .detailOnly }
+        }
+        // Система сама открывает боковую колонку при смене ориентации; после выбора матча держим её
+        // закрытой при любом изменении размера окна (повороте, разделённом экране).
+        .background {
+            GeometryReader { proxy in
+                Color.clear.onChange(of: proxy.size) { _, _ in
+                    if selection != nil { columnVisibility = .detailOnly }
+                }
+            }
+        }
         .fileImporter(
             isPresented: $isImporterPresented,
             allowedContentTypes: [Self.demoContentType],

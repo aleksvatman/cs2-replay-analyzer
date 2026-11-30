@@ -38,6 +38,39 @@ final class ReplayUITests: XCTestCase {
         }
     }
 
+    /// Поворот экрана не должен сам открывать список матчей поверх повтора (раньше в ландшафте
+    /// боковая колонка `.all` появлялась сама). Только на симуляторе, как и весь `CS2AnalyzerUITests`.
+    func testRotatingTheScreenDoesNotReopenTheMatchList() throws {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        RunLoop.current.run(until: Date().addingTimeInterval(1.0))
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 3,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 8), "повтор не открылся")
+        XCTAssertFalse(matchListIsVisible(app), "в портрете список не показан")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        RunLoop.current.run(until: Date().addingTimeInterval(2.0))
+        XCTAssertTrue(app.sliders.firstMatch.exists, "повтор остался открыт после поворота")
+        XCTAssertFalse(matchListIsVisible(app), "поворот в ландшафт не должен открывать список матчей")
+
+        XCUIDevice.shared.orientation = .portrait
+        RunLoop.current.run(until: Date().addingTimeInterval(2.0))
+        XCTAssertTrue(app.sliders.firstMatch.exists)
+        XCTAssertFalse(matchListIsVisible(app), "возврат в портрет тоже не открывает список")
+    }
+
+    /// Строка списка матчей видна на экране (сводка выбранного матча начинается так же, поэтому
+    /// ищем именно строку списка: кнопку со счётом «de_mirage …» в боковой колонке).
+    private func matchListIsVisible(_ app: XCUIApplication) -> Bool {
+        let predicate = NSPredicate(format: "label BEGINSWITH %@", "de_mirage")
+        let candidates = app.buttons.matching(predicate).allElementsBoundByIndex
+            + app.staticTexts.matching(predicate).allElementsBoundByIndex
+        return candidates.contains { $0.exists && $0.isHittable }
+    }
+
     func testOpenAncientRoundReplay() throws {
         let app = XCUIApplication()
         app.launch()

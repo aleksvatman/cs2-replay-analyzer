@@ -1,6 +1,6 @@
 import Foundation
 
-/// Какую команду показывать на радаре и в панелях (этап N7).
+/// Какую команду выделять на радаре и в панелях (этап N7): остальные приглушаются, но не прячутся.
 enum TeamFilter: String, Codable, CaseIterable, Identifiable {
     case all
     case t
@@ -51,29 +51,39 @@ struct RadarLayers: Codable, Equatable {
 
     // MARK: - Что показывать
 
-    /// Точка игрока (и подпись, направление взгляда) на радаре.
-    func showsPlayer(team playerTeam: Team?) -> Bool {
-        playerTeam != nil && team.includes(playerTeam)
+    /// Прозрачность команды, не выбранной в фильтре: почти незаметна, но видна (этап N7).
+    static let dimmedOpacity = 0.18
+
+    /// 1, если команда проходит фильтр, иначе `dimmedOpacity`. Фильтр ничего не прячет, а лишь
+    /// приглушает: информация о другой команде остаётся на радаре и в панелях.
+    func opacity(forTeam playerTeam: Team?) -> Double {
+        team.includes(playerTeam) ? 1 : Self.dimmedOpacity
     }
 
-    /// Граната: слой включён и бросил её игрок показываемой команды.
-    func showsGrenade(throwerTeam: Team?) -> Bool {
-        grenades && team.includes(throwerTeam)
+    /// Точка игрока (и подпись, направление взгляда): `nil` — не рисовать (стороны в раунде нет),
+    /// иначе прозрачность по фильтру команды.
+    func playerOpacity(team playerTeam: Team?) -> Double? {
+        playerTeam == nil ? nil : opacity(forTeam: playerTeam)
     }
 
-    /// Линия убийства: слой включён, и виден хотя бы один из двоих (иначе при фильтре по команде
-    /// пропали бы именно убийства между командами).
-    func showsKill(killerTeam: Team?, victimTeam: Team?) -> Bool {
-        guard kills else { return false }
-        return team == .all || team.includes(killerTeam) || team.includes(victimTeam)
+    /// Граната: `nil` — слой выключен, иначе прозрачность по команде бросившего.
+    func grenadeOpacity(throwerTeam: Team?) -> Double? {
+        grenades ? opacity(forTeam: throwerTeam) : nil
+    }
+
+    /// Линия убийства: `nil` — слой выключен, иначе она ярка, если выбрана команда хотя бы одного
+    /// из двоих (иначе при фильтре почти пропали бы убийства между командами).
+    func killOpacity(killerTeam: Team?, victimTeam: Team?) -> Double? {
+        guard kills else { return nil }
+        return max(opacity(forTeam: killerTeam), opacity(forTeam: victimTeam))
     }
 
     func showsBomb() -> Bool { bomb }
 
     func showsLabels() -> Bool { labels }
 
-    /// Панель этой команды: панели включены и команда проходит фильтр.
-    func showsPanel(for panelTeam: Team) -> Bool {
-        panels && team.includes(panelTeam)
+    /// Панель команды: `nil` — панели выключены, иначе прозрачность по фильтру.
+    func panelOpacity(for panelTeam: Team) -> Double? {
+        panels ? opacity(forTeam: panelTeam) : nil
     }
 }

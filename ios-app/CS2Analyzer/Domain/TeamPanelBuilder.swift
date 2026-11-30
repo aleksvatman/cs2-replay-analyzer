@@ -26,6 +26,9 @@ struct TeamPanelRow: Equatable, Identifiable {
     let hasHelmet: Bool
     let hasDefuseKit: Bool
     let money: Int?
+    /// Убийства и смерти за матч к этому тику (`KillTally`).
+    let kills: Int
+    let deaths: Int
 }
 
 struct TeamPanel: Equatable {
@@ -54,19 +57,25 @@ enum TeamPanelBuilder {
     /// Две панели: CT, затем T. Команда без игроков в раунде даёт панель с пустым списком.
     static func panels(match: MatchModel, round: Round, tick: Int) -> [TeamPanel] {
         let slots = slots(match: match, round: round)
+        let tally = KillTally.tally(match: match, round: round, tick: tick)
         return [Team.ct, Team.t].map { team in
             let rows = match.players
                 .sorted { $0.index < $1.index }
                 .compactMap { player -> TeamPanelRow? in
                     guard round.teams.indices.contains(player.index), round.teams[player.index] == team,
                           let slot = slots[player.index] else { return nil }
-                    return row(player: player, slot: slot, match: match, round: round, tick: tick)
+                    return row(
+                        player: player, slot: slot, match: match, round: round, tick: tick,
+                        count: tally[player.index] ?? KillDeathCount()
+                    )
                 }
             return TeamPanel(team: team, rows: rows)
         }
     }
 
-    private static func row(player: Player, slot: Int, match: MatchModel, round: Round, tick: Int) -> TeamPanelRow {
+    private static func row(
+        player: Player, slot: Int, match: MatchModel, round: Round, tick: Int, count: KillDeathCount
+    ) -> TeamPanelRow {
         let alive = RoundSnapshot.isAlive(playerIndex: player.index, atTick: tick, in: round)
         let track = round.tracks.indices.contains(player.index) ? round.tracks[player.index] : PlayerTrack()
         let index = RoundSnapshot.index(atTick: tick, in: round)
@@ -77,7 +86,8 @@ enum TeamPanelBuilder {
             return TeamPanelRow(
                 slot: slot, playerIndex: player.index, name: player.name, isAlive: false, hp: 0,
                 activeWeapon: nil, primary: nil, pistol: nil, grenades: [], hasBomb: false,
-                armor: 0, hasHelmet: false, hasDefuseKit: false, money: money
+                armor: 0, hasHelmet: false, hasDefuseKit: false, money: money,
+                kills: count.kills, deaths: count.deaths
             )
         }
 
@@ -113,7 +123,8 @@ enum TeamPanelBuilder {
             armor: inventory?.armor ?? 0,
             hasHelmet: (inventory?.flags ?? 0) & InventoryChange.helmetFlag != 0,
             hasDefuseKit: (inventory?.flags ?? 0) & InventoryChange.defuseKitFlag != 0,
-            money: money
+            money: money,
+            kills: count.kills, deaths: count.deaths
         )
     }
 }

@@ -49,7 +49,7 @@ enum ReplayFixtures {
         bravo.weapon = [WeaponChange(snapshotIndex: 0, weaponId: 7)]
         bravo.inventory = [InventoryChange(snapshotIndex: 0, armor: 50, flags: 0, itemIds: [1, 7])]
 
-        // Здоровье 100 весь раунд, но по `events.kills` убит на тике 1010: «последнее убийство
+        // Здоровье 100 весь раунд, но по `events.kills` убит (врагом delta) на тике 1010: «последнее убийство
         // раунда в hp не видно» (`CLAUDE.md`, особенности данных).
         var charlie = PlayerTrack()
         charlie.hp = [100, 100, 100, 100]
@@ -69,7 +69,7 @@ enum ReplayFixtures {
         echo.hp = [100, 100, 100, 100]
 
         var events = RoundEvents()
-        events.kills = [Kill(tick: 1010, killer: 0, victim: 2, assister: -1, weapon: 3, flags: Kill.headshot)]
+        events.kills = [Kill(tick: 1010, killer: 3, victim: 2, assister: -1, weapon: 3, flags: Kill.headshot)]
 
         return Round(
             number: 1, startTick: 1000, freezeEndTick: nil, endTick: 1012, winner: nil,
@@ -79,5 +79,35 @@ enum ReplayFixtures {
             events: events, bomb: Bomb(), grenades: [],
             summary: Array(repeating: PlayerRound(), count: 5), reason: 0
         )
+    }
+
+    /// Предыдущий раунд (номер 1, тики 100-108): стороны другие, чем в `makeRound` (alpha и charlie
+    /// здесь CT, bravo и delta — T). События: alpha убил bravo (тик 104), charlie убил alpha (тик 106,
+    /// свои — убийство своего), delta погиб от мира (тик 107, killer -1), echo без стороны.
+    static func makeEarlierRound() -> Round {
+        var events = RoundEvents()
+        events.kills = [
+            Kill(tick: 104, killer: 0, victim: 1, assister: -1, weapon: 3, flags: 0),
+            Kill(tick: 106, killer: 2, victim: 0, assister: -1, weapon: 3, flags: 0),
+            Kill(tick: 107, killer: -1, victim: 3, assister: -1, weapon: 3, flags: 0),
+        ]
+        var round = makeRound()
+        round.number = 1
+        round.startTick = 100
+        round.endTick = 108
+        round.ticks = [100, 104, 108]
+        round.teams = [.ct, .t, .ct, .t, nil]
+        round.tracks = Array(repeating: PlayerTrack(), count: 5)
+        round.events = events
+        return round
+    }
+
+    /// Два раунда: предыдущий (`makeEarlierRound`, номер 1) и текущий (`makeRound`, номер 2).
+    static func makeTwoRoundMatch() -> MatchModel {
+        var current = makeRound()
+        current.number = 2
+        var match = makeMatch(round: current)
+        match.rounds = [makeEarlierRound(), current]
+        return match
     }
 }

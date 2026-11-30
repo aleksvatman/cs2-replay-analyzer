@@ -18,64 +18,90 @@ final class RadarLayersTests: XCTestCase {
         XCTAssertFalse(TeamFilter.ct.includes(.t) || TeamFilter.ct.includes(nil))
     }
 
-    // ---- игроки ------------------------------------------------------------------------------------
+    // ---- прозрачность вместо скрытия ---------------------------------------------------------------
 
-    func testShowsPlayerFollowsTheTeamFilterAndNeverShowsUnknownTeams() {
+    private let dimmed = RadarLayers.dimmedOpacity
+
+    func testDimmedOpacityIsAlmostInvisibleButNotZero() {
+        XCTAssertGreaterThan(dimmed, 0, "команда вне фильтра остаётся видна")
+        XCTAssertLessThan(dimmed, 0.3, "но почти незаметна")
+    }
+
+    func testOpacityByTeam() {
         var layers = RadarLayers.default
-        XCTAssertTrue(layers.showsPlayer(team: .t))
-        XCTAssertTrue(layers.showsPlayer(team: .ct))
-        XCTAssertFalse(layers.showsPlayer(team: nil), "игрок без стороны в раунде не рисуется даже при «все»")
+        XCTAssertEqual(layers.opacity(forTeam: .t), 1)
+        XCTAssertEqual(layers.opacity(forTeam: .ct), 1)
+        XCTAssertEqual(layers.opacity(forTeam: nil), 1)
 
         layers.team = .t
-        XCTAssertTrue(layers.showsPlayer(team: .t))
-        XCTAssertFalse(layers.showsPlayer(team: .ct))
+        XCTAssertEqual(layers.opacity(forTeam: .t), 1)
+        XCTAssertEqual(layers.opacity(forTeam: .ct), dimmed)
+        XCTAssertEqual(layers.opacity(forTeam: nil), dimmed)
 
         layers.team = .ct
-        XCTAssertFalse(layers.showsPlayer(team: .t))
-        XCTAssertTrue(layers.showsPlayer(team: .ct))
+        XCTAssertEqual(layers.opacity(forTeam: .t), dimmed)
+        XCTAssertEqual(layers.opacity(forTeam: .ct), 1)
+    }
+
+    // ---- игроки ------------------------------------------------------------------------------------
+
+    func testPlayerOpacityDimsTheOtherTeamAndNeverDrawsUnknownTeams() {
+        var layers = RadarLayers.default
+        XCTAssertEqual(layers.playerOpacity(team: .t), 1)
+        XCTAssertEqual(layers.playerOpacity(team: .ct), 1)
+        XCTAssertNil(layers.playerOpacity(team: nil), "игрок без стороны в раунде не рисуется даже при «все»")
+
+        layers.team = .t
+        XCTAssertEqual(layers.playerOpacity(team: .t), 1)
+        XCTAssertEqual(layers.playerOpacity(team: .ct), dimmed, "другая команда не пропадает, а приглушается")
+        XCTAssertNil(layers.playerOpacity(team: nil))
+
+        layers.team = .ct
+        XCTAssertEqual(layers.playerOpacity(team: .t), dimmed)
+        XCTAssertEqual(layers.playerOpacity(team: .ct), 1)
     }
 
     // ---- гранаты -----------------------------------------------------------------------------------
 
-    func testShowsGrenade() {
+    func testGrenadeOpacity() {
         var layers = RadarLayers.default
-        XCTAssertTrue(layers.showsGrenade(throwerTeam: .t))
-        XCTAssertTrue(layers.showsGrenade(throwerTeam: nil), "при «все» граната неизвестного бросающего видна")
+        XCTAssertEqual(layers.grenadeOpacity(throwerTeam: .t), 1)
+        XCTAssertEqual(layers.grenadeOpacity(throwerTeam: nil), 1, "при «все» граната неизвестного бросающего видна")
 
         layers.team = .ct
-        XCTAssertTrue(layers.showsGrenade(throwerTeam: .ct))
-        XCTAssertFalse(layers.showsGrenade(throwerTeam: .t))
-        XCTAssertFalse(layers.showsGrenade(throwerTeam: nil))
+        XCTAssertEqual(layers.grenadeOpacity(throwerTeam: .ct), 1)
+        XCTAssertEqual(layers.grenadeOpacity(throwerTeam: .t), dimmed)
+        XCTAssertEqual(layers.grenadeOpacity(throwerTeam: nil), dimmed)
 
         layers.grenades = false
-        XCTAssertFalse(layers.showsGrenade(throwerTeam: .ct), "выключенный слой скрывает всё, что бы ни выбрала команда")
+        XCTAssertNil(layers.grenadeOpacity(throwerTeam: .ct), "выключенный слой убирает гранаты полностью")
         layers.team = .all
-        XCTAssertFalse(layers.showsGrenade(throwerTeam: .t))
+        XCTAssertNil(layers.grenadeOpacity(throwerTeam: .t))
     }
 
     // ---- убийства ----------------------------------------------------------------------------------
 
-    func testShowsKillWithAllTeams() {
+    func testKillOpacityWithAllTeams() {
         let layers = RadarLayers.default
-        XCTAssertTrue(layers.showsKill(killerTeam: .t, victimTeam: .ct))
-        XCTAssertTrue(layers.showsKill(killerTeam: nil, victimTeam: nil), "при «все» фильтр ничего не прячет")
+        XCTAssertEqual(layers.killOpacity(killerTeam: .t, victimTeam: .ct), 1)
+        XCTAssertEqual(layers.killOpacity(killerTeam: nil, victimTeam: nil), 1, "при «все» ничего не приглушается")
     }
 
-    func testShowsKillWithATeamFilterKeepsKillsBetweenTheTeams() {
+    func testKillOpacityWithATeamFilterKeepsKillsBetweenTheTeamsBright() {
         var layers = RadarLayers.default
         layers.team = .ct
-        XCTAssertTrue(layers.showsKill(killerTeam: .ct, victimTeam: .t), "убийца виден")
-        XCTAssertTrue(layers.showsKill(killerTeam: .t, victimTeam: .ct), "жертва видна")
-        XCTAssertTrue(layers.showsKill(killerTeam: .ct, victimTeam: .ct))
-        XCTAssertFalse(layers.showsKill(killerTeam: .t, victimTeam: .t), "оба скрыты")
-        XCTAssertFalse(layers.showsKill(killerTeam: nil, victimTeam: .t), "мир убил скрытого")
-        XCTAssertTrue(layers.showsKill(killerTeam: nil, victimTeam: .ct), "мир убил видимого")
+        XCTAssertEqual(layers.killOpacity(killerTeam: .ct, victimTeam: .t), 1, "убийца выбран")
+        XCTAssertEqual(layers.killOpacity(killerTeam: .t, victimTeam: .ct), 1, "жертва выбрана")
+        XCTAssertEqual(layers.killOpacity(killerTeam: .ct, victimTeam: .ct), 1)
+        XCTAssertEqual(layers.killOpacity(killerTeam: .t, victimTeam: .t), dimmed, "оба из приглушённой команды")
+        XCTAssertEqual(layers.killOpacity(killerTeam: nil, victimTeam: .t), dimmed, "мир убил приглушённого")
+        XCTAssertEqual(layers.killOpacity(killerTeam: nil, victimTeam: .ct), 1, "мир убил выбранного")
     }
 
-    func testShowsKillIsOffWhenTheLayerIsOff() {
+    func testKillOpacityIsNilWhenTheLayerIsOff() {
         var layers = RadarLayers.default
         layers.kills = false
-        XCTAssertFalse(layers.showsKill(killerTeam: .t, victimTeam: .ct))
+        XCTAssertNil(layers.killOpacity(killerTeam: .t, victimTeam: .ct))
     }
 
     // ---- бомба, подписи, панели --------------------------------------------------------------------
@@ -92,16 +118,17 @@ final class RadarLayersTests: XCTestCase {
         XCTAssertFalse(layers.showsLabels())
     }
 
-    func testShowsPanel() {
+    func testPanelOpacity() {
         var layers = RadarLayers.default
-        XCTAssertTrue(layers.showsPanel(for: .t) && layers.showsPanel(for: .ct))
+        XCTAssertEqual(layers.panelOpacity(for: .t), 1)
+        XCTAssertEqual(layers.panelOpacity(for: .ct), 1)
 
         layers.team = .t
-        XCTAssertTrue(layers.showsPanel(for: .t))
-        XCTAssertFalse(layers.showsPanel(for: .ct))
+        XCTAssertEqual(layers.panelOpacity(for: .t), 1)
+        XCTAssertEqual(layers.panelOpacity(for: .ct), dimmed, "панель другой команды остаётся, но приглушена")
 
         layers.panels = false
-        XCTAssertFalse(layers.showsPanel(for: .t))
+        XCTAssertNil(layers.panelOpacity(for: .t), "выключенный слой убирает панели полностью")
     }
 
     // ---- кодирование -------------------------------------------------------------------------------

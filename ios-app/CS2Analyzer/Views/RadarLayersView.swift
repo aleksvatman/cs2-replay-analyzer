@@ -13,7 +13,7 @@ struct RadarLayersView: View {
             Toggle("Бомба", isOn: $layers.bomb).accessibilityIdentifier("layer-bomb")
             Toggle("Линии убийств", isOn: $layers.kills).accessibilityIdentifier("layer-kills")
             Divider()
-            Text("Команда").font(.subheadline.bold())
+            Text("Выделить команду").font(.subheadline.bold())
             Picker("Команда", selection: $layers.team) {
                 Text("Все").tag(TeamFilter.all)
                 Text("CT").tag(TeamFilter.ct)

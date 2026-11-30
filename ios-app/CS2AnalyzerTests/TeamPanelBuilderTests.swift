@@ -144,6 +144,32 @@ final class TeamPanelBuilderTests: XCTestCase {
         XCTAssertFalse(row(panels(atTick: 1012).t, "charlie").isAlive)
     }
 
+    // ---- убийства и смерти в карточке --------------------------------------------------------------
+
+    func testKillsAndDeathsGrowWithTheTickAndStayOnDeadCards() {
+        // Фикстура: delta (CT) убил charlie (T) на тике 1010.
+        XCTAssertEqual(row(panels(atTick: 1009).ct, "delta").kills, 0)
+        XCTAssertEqual(row(panels(atTick: 1009).t, "charlie").deaths, 0)
+
+        let delta = row(panels(atTick: 1010).ct, "delta")
+        XCTAssertEqual(delta.kills, 1)
+        XCTAssertEqual(delta.deaths, 0)
+
+        let charlie = row(panels(atTick: 1012).t, "charlie")
+        XCTAssertFalse(charlie.isAlive)
+        XCTAssertEqual(charlie.deaths, 1, "у мёртвого карточка сохраняет счёт")
+        XCTAssertEqual(charlie.kills, 0)
+    }
+
+    func testTheScoreIsForTheWholeMatchNotJustTheRound() {
+        let two = ReplayFixtures.makeTwoRoundMatch()
+        let result = TeamPanelBuilder.panels(match: two, round: two.rounds[1], tick: 1000)
+        let alpha = result.flatMap(\.rows).first { $0.name == "alpha" }!
+        // Раунд 1: alpha убил bravo (враг) и сам погиб от своего (charlie) -> 1 убийство, 1 смерть.
+        XCTAssertEqual(alpha.kills, 1)
+        XCTAssertEqual(alpha.deaths, 1)
+    }
+
     // ---- границы тика и данных ---------------------------------------------------------------------
 
     func testTicksOutsideTheRoundAreClamped() {

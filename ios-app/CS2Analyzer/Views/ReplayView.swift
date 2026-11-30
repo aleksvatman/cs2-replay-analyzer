@@ -46,25 +46,27 @@ struct ReplayView: View {
                         // узкий (портрет): панели полосами над радаром и под ним.
                         let wide = geometry.size.width > geometry.size.height * 1.25
                         let panels = TeamPanelBuilder.panels(match: match, round: round, tick: clock.tick)
-                            .filter { layers.showsPanel(for: $0.team) }
+                            .compactMap { panel -> (TeamPanel, Double)? in
+                                layers.panelOpacity(for: panel.team).map { (panel, $0) }
+                            }
                         if wide {
                             HStack(alignment: .top, spacing: 12) {
-                                if let ct = panels.first(where: { $0.team == .ct }) {
-                                    TeamPanelView(panel: ct, layout: .column).frame(width: 190)
+                                if let ct = panels.first(where: { $0.0.team == .ct }) {
+                                    TeamPanelView(panel: ct.0, layout: .column, opacity: ct.1).frame(width: 190)
                                 }
                                 radarWithControls(calibration: calibration, image: image)
-                                if let t = panels.first(where: { $0.team == .t }) {
-                                    TeamPanelView(panel: t, layout: .column).frame(width: 190)
+                                if let t = panels.first(where: { $0.0.team == .t }) {
+                                    TeamPanelView(panel: t.0, layout: .column, opacity: t.1).frame(width: 190)
                                 }
                             }
                         } else {
                             VStack(spacing: 8) {
-                                if let ct = panels.first(where: { $0.team == .ct }) {
-                                    TeamPanelView(panel: ct, layout: .strip)
+                                if let ct = panels.first(where: { $0.0.team == .ct }) {
+                                    TeamPanelView(panel: ct.0, layout: .strip, opacity: ct.1)
                                 }
                                 radarWithControls(calibration: calibration, image: image)
-                                if let t = panels.first(where: { $0.team == .t }) {
-                                    TeamPanelView(panel: t, layout: .strip)
+                                if let t = panels.first(where: { $0.0.team == .t }) {
+                                    TeamPanelView(panel: t.0, layout: .strip, opacity: t.1)
                                 }
                             }
                         }
@@ -244,7 +246,8 @@ struct ReplayView: View {
         let hpIndex = min(interpolation.index0, max(round.ticks.count - 1, 0))
 
         for player in match.players {
-            guard let team = round.teams[player.index], layers.showsPlayer(team: team) else { continue }
+            guard let team = round.teams[player.index],
+                  let teamOpacity = layers.playerOpacity(team: team) else { continue }
             let track = round.tracks[player.index]
             guard let gamePoint = interpolation.point(x: track.x, y: track.y),
                   track.hp.indices.contains(hpIndex) else { continue }
@@ -256,12 +259,13 @@ struct ReplayView: View {
             let blinded = isBlinded(playerIndex: player.index, tick: tick)
             let color: Color = team == .t ? .orange : .blue
 
-            let dotRadius: CGFloat = 6
+            let dotRadius: CGFloat = 8
             let dotRect = CGRect(
                 x: point.x - dotRadius, y: point.y - dotRadius,
                 width: dotRadius * 2, height: dotRadius * 2
             )
-            context.opacity = alive ? 1 : 0.35
+            // Мёртвый приглушён; команда вне фильтра слоёв — почти прозрачна, но видна.
+            context.opacity = teamOpacity * (alive ? 1 : 0.35)
             context.fill(Path(ellipseIn: dotRect), with: .color(color))
             context.stroke(Path(ellipseIn: dotRect), with: .color(blinded ? .yellow : .white), lineWidth: blinded ? 3 : 1)
 
@@ -277,24 +281,36 @@ struct ReplayView: View {
                 context.stroke(line, with: .color(color), lineWidth: 2)
             }
 
+            // Номер игрока (1-5 в своей команде) — прямо в кружке, независимо от слоя подписей.
+            if let slot = slots[player.index] {
+                context.draw(
+                    Text("\(slot)").font(.system(size: 11, weight: .bold)).foregroundColor(.white),
+                    at: point, anchor: .center
+                )
+            }
             context.opacity = 1
 
             if layers.showsLabels() {
-                drawLabel(context: context, text: "\(slots[player.index] ?? 0) \(player.name)", at: point, color: color, alive: alive)
+                drawLabel(
+                    context: context, text: player.name, at: point, color: color,
+                    opacity: teamOpacity * (alive ? 0.92 : 0.4), dotRadius: dotRadius
+                )
             }
         }
     }
 
-    /// Плашка с номером и ником над точкой игрока (как подписи на трансляции).
-    private func drawLabel(context: GraphicsContext, text: String, at point: CGPoint, color: Color, alive: Bool) {
+    /// Плашка с ником над точкой игрока (номер рисуется в самой точке).
+    private func drawLabel(
+        context: GraphicsContext, text: String, at point: CGPoint, color: Color, opacity: Double, dotRadius: CGFloat
+    ) {
         var context = context
         let resolved = context.resolve(Text(text).font(.system(size: 10, weight: .semibold)).foregroundColor(.white))
         let size = resolved.measure(in: CGSize(width: 200, height: 40))
         let plate = CGRect(
-            x: point.x - size.width / 2 - 4, y: point.y - 10 - size.height - 4,
+            x: point.x - size.width / 2 - 4, y: point.y - dotRadius - 4 - size.height - 4,
             width: size.width + 8, height: size.height + 4
         )
-        context.opacity = alive ? 0.92 : 0.4
+        context.opacity = opacity
         context.fill(Path(roundedRect: plate, cornerRadius: 4), with: .color(color))
         context.draw(resolved, at: CGPoint(x: plate.midX, y: plate.midY), anchor: .center)
     }
@@ -303,7 +319,8 @@ struct ReplayView: View {
     private func drawGrenades(context: GraphicsContext, tick: Int, pixel: (Int, Int) -> CGPoint) {
         var context = context
         for grenade in round.grenades {
-            guard layers.showsGrenade(throwerTeam: team(of: grenade.thrower)) else { continue }
+            guard let teamOpacity = layers.grenadeOpacity(throwerTeam: team(of: grenade.thrower)) else { continue }
+            context.opacity = teamOpacity
             // Область эффекта (дым/огонь): рисуется, пока активна, независимо от того,
             // долетел ли снаряд (сам снаряд уже закончил полёт к этому моменту).
             if let area = grenade.area, tick >= area.startTick, tick <= (area.endTick ?? round.endTick) {
@@ -311,9 +328,9 @@ struct ReplayView: View {
                 let radius: CGFloat = grenade.type == .smoke ? 36 : 22
                 let color: Color = grenade.type == .smoke ? .gray : .red
                 let rect = CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
-                context.opacity = 0.35
+                context.opacity = 0.35 * teamOpacity
                 context.fill(Path(ellipseIn: rect), with: .color(color))
-                context.opacity = 1
+                context.opacity = teamOpacity
             }
 
             guard tick >= grenade.throwTick, tick <= grenade.endTick, !grenade.ticks.isEmpty else { continue }
@@ -371,7 +388,9 @@ struct ReplayView: View {
         var context = context
         let fadeWindow = max(match.tickRate * 2, 1)
         for kill in round.events.kills where kill.tick <= tick && tick - kill.tick <= fadeWindow {
-            guard layers.showsKill(killerTeam: team(of: kill.killer), victimTeam: team(of: kill.victim)) else { continue }
+            guard let teamOpacity = layers.killOpacity(
+                killerTeam: team(of: kill.killer), victimTeam: team(of: kill.victim)
+            ) else { continue }
             guard let killerPoint = position(playerIndex: kill.killer, atTick: kill.tick, pixel: pixel),
                   let victimPoint = position(playerIndex: kill.victim, atTick: kill.tick, pixel: pixel) else {
                 continue
@@ -380,7 +399,7 @@ struct ReplayView: View {
             var line = Path()
             line.move(to: killerPoint)
             line.addLine(to: victimPoint)
-            context.opacity = 1 - progress
+            context.opacity = (1 - progress) * teamOpacity
             context.stroke(line, with: .color(.red), style: StrokeStyle(lineWidth: 2, dash: [4, 3]))
             context.opacity = 1
         }
