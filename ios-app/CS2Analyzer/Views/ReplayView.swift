@@ -11,10 +11,18 @@ struct ReplayView: View {
     @State private var clock: ReplayClock
     @State private var lastTickDate: Date?
     @State private var showLegend = false
+    @State private var layers: RadarLayers
+    @State private var showLayers = false
+    /// Номера игроков 1-5 в своей команде в этом раунде (для подписей на радаре и панелей).
+    private let slots: [Int: Int]
+
+    private static let layersStore = RadarLayersStore.shared
 
     init(match: MatchModel, round: Round) {
         self.match = match
         self.round = round
+        self.slots = TeamPanelBuilder.slots(match: match, round: round)
+        _layers = State(initialValue: Self.layersStore.load())
         _clock = State(
             initialValue: ReplayClock(
                 startTick: round.startTick, endTick: round.endTick, tickRate: match.tickRate
@@ -33,16 +41,33 @@ struct ReplayView: View {
                     // Радар и управление занимают весь доступный экран; лента убийств —
                     // поверх радара (верхний правый угол), легенда — не здесь, а в боковой
                     // панели (`inspector`), скрытой по умолчанию.
-                    VStack(spacing: 12) {
-                        ZStack(alignment: .topTrailing) {
-                            radar(calibration: calibration, image: image)
-                            killFeed
-                                .padding(10)
-                                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                                .padding(8)
+                    GeometryReader { geometry in
+                        // Широкий экран: панели команд по бокам радара, как в трансляции;
+                        // узкий (портрет): панели полосами над радаром и под ним.
+                        let wide = geometry.size.width > geometry.size.height * 1.25
+                        let panels = TeamPanelBuilder.panels(match: match, round: round, tick: clock.tick)
+                            .filter { layers.showsPanel(for: $0.team) }
+                        if wide {
+                            HStack(alignment: .top, spacing: 12) {
+                                if let ct = panels.first(where: { $0.team == .ct }) {
+                                    TeamPanelView(panel: ct, layout: .column).frame(width: 190)
+                                }
+                                radarWithControls(calibration: calibration, image: image)
+                                if let t = panels.first(where: { $0.team == .t }) {
+                                    TeamPanelView(panel: t, layout: .column).frame(width: 190)
+                                }
+                            }
+                        } else {
+                            VStack(spacing: 8) {
+                                if let ct = panels.first(where: { $0.team == .ct }) {
+                                    TeamPanelView(panel: ct, layout: .strip)
+                                }
+                                radarWithControls(calibration: calibration, image: image)
+                                if let t = panels.first(where: { $0.team == .t }) {
+                                    TeamPanelView(panel: t, layout: .strip)
+                                }
+                            }
                         }
-                        .frame(maxHeight: .infinity)
-                        controls
                     }
                 } else {
                     ContentUnavailableView(
@@ -67,6 +92,19 @@ struct ReplayView: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
+                    showLayers.toggle()
+                } label: {
+                    Image(systemName: "square.3.layers.3d")
+                }
+                .accessibilityIdentifier("replay-layers-toggle")
+                .accessibilityLabel("Слои")
+                .popover(isPresented: $showLayers) {
+                    RadarLayersView(layers: $layers)
+                        .presentationCompactAdaptation(.popover)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
                     showLegend.toggle()
                 } label: {
                     Image(systemName: "list.bullet.circle")
@@ -79,11 +117,31 @@ struct ReplayView: View {
             legend
                 .padding()
         }
+        .onChange(of: layers) { _, newValue in
+            Self.layersStore.save(newValue)
+        }
         .onReceive(Timer.publish(every: 1.0 / 30.0, on: .main, in: .common).autoconnect()) { date in
             if let lastTickDate {
                 clock.advance(by: date.timeIntervalSince(lastTickDate))
             }
             lastTickDate = date
+        }
+    }
+
+    /// Радар с лентой убийств поверх и управление под ним.
+    private func radarWithControls(calibration: RadarCalibration, image: UIImage) -> some View {
+        VStack(spacing: 12) {
+            ZStack(alignment: .topTrailing) {
+                radar(calibration: calibration, image: image)
+                if round.events.kills.contains(where: { $0.tick <= clock.tick }) {
+                    killFeed
+                        .padding(10)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                        .padding(8)
+                }
+            }
+            .frame(maxHeight: .infinity)
+            controls
         }
     }
 
@@ -110,15 +168,10 @@ struct ReplayView: View {
 
     /// Canvas непрозрачен для VoiceOver — описываем текущее состояние словами вместо точек.
     private var radarAccessibilityLabel: String {
-        let interpolation = SnapshotInterpolation(tick: clock.tick, startTick: round.startTick, step: 4)
-        let hpIndex = min(interpolation.index0, max(round.ticks.count - 1, 0))
         var aliveT = 0, aliveCT = 0
         for player in match.players {
             guard round.teams.indices.contains(player.index), let team = round.teams[player.index],
-                  round.tracks.indices.contains(player.index) else { continue }
-            let track = round.tracks[player.index]
-            guard track.hp.indices.contains(hpIndex), track.hp[hpIndex] > 0,
-                  !hasDiedBy(playerIndex: player.index, tick: clock.tick) else { continue }
+                  RoundSnapshot.isAlive(playerIndex: player.index, atTick: clock.tick, in: round) else { continue }
             if team == .t { aliveT += 1 } else { aliveCT += 1 }
         }
         return "Радар, тик \(clock.tick) из \(round.endTick). Живых T: \(aliveT), живых CT: \(aliveCT)."
@@ -136,7 +189,9 @@ struct ReplayView: View {
         }
 
         drawGrenades(context: context, tick: tick, pixel: pixel)
-        drawBomb(context: context, tick: tick, interpolation: interpolation, pixel: pixel)
+        if layers.showsBomb() {
+            drawBomb(context: context, tick: tick, interpolation: interpolation, pixel: pixel)
+        }
         drawPlayers(context: context, tick: tick, interpolation: interpolation, pixel: pixel)
         drawRecentKills(context: context, tick: tick, pixel: pixel)
     }
@@ -189,7 +244,7 @@ struct ReplayView: View {
         let hpIndex = min(interpolation.index0, max(round.ticks.count - 1, 0))
 
         for player in match.players {
-            guard let team = round.teams[player.index] else { continue }
+            guard let team = round.teams[player.index], layers.showsPlayer(team: team) else { continue }
             let track = round.tracks[player.index]
             guard let gamePoint = interpolation.point(x: track.x, y: track.y),
                   track.hp.indices.contains(hpIndex) else { continue }
@@ -197,7 +252,7 @@ struct ReplayView: View {
             let point = pixel(Int(gamePoint.x.rounded()), Int(gamePoint.y.rounded()))
             // Последнее убийство раунда приходит на тик `round_end` и в `hp` не видно —
             // смерть определяем и по `events.kills`, а не только по `hp == 0`.
-            let alive = track.hp[hpIndex] > 0 && !hasDiedBy(playerIndex: player.index, tick: tick)
+            let alive = RoundSnapshot.isAlive(playerIndex: player.index, atTick: tick, in: round)
             let blinded = isBlinded(playerIndex: player.index, tick: tick)
             let color: Color = team == .t ? .orange : .blue
 
@@ -223,13 +278,32 @@ struct ReplayView: View {
             }
 
             context.opacity = 1
+
+            if layers.showsLabels() {
+                drawLabel(context: context, text: "\(slots[player.index] ?? 0) \(player.name)", at: point, color: color, alive: alive)
+            }
         }
+    }
+
+    /// Плашка с номером и ником над точкой игрока (как подписи на трансляции).
+    private func drawLabel(context: GraphicsContext, text: String, at point: CGPoint, color: Color, alive: Bool) {
+        var context = context
+        let resolved = context.resolve(Text(text).font(.system(size: 10, weight: .semibold)).foregroundColor(.white))
+        let size = resolved.measure(in: CGSize(width: 200, height: 40))
+        let plate = CGRect(
+            x: point.x - size.width / 2 - 4, y: point.y - 10 - size.height - 4,
+            width: size.width + 8, height: size.height + 4
+        )
+        context.opacity = alive ? 0.92 : 0.4
+        context.fill(Path(roundedRect: plate, cornerRadius: 4), with: .color(color))
+        context.draw(resolved, at: CGPoint(x: plate.midX, y: plate.midY), anchor: .center)
     }
 
     /// Гранаты: траектория полёта до текущего тика и, у дыма/огня, область эффекта.
     private func drawGrenades(context: GraphicsContext, tick: Int, pixel: (Int, Int) -> CGPoint) {
         var context = context
         for grenade in round.grenades {
+            guard layers.showsGrenade(throwerTeam: team(of: grenade.thrower)) else { continue }
             // Область эффекта (дым/огонь): рисуется, пока активна, независимо от того,
             // долетел ли снаряд (сам снаряд уже закончил полёт к этому моменту).
             if let area = grenade.area, tick >= area.startTick, tick <= (area.endTick ?? round.endTick) {
@@ -260,22 +334,12 @@ struct ReplayView: View {
             }
             guard started else { continue }
 
-            context.stroke(trail, with: .color(grenadeColor(grenade.type)), lineWidth: 1.5)
+            context.stroke(trail, with: .color(ReplayPalette.color(for: grenade.type)), lineWidth: 1.5)
             if let lastPoint {
                 let radius: CGFloat = 4
                 let rect = CGRect(x: lastPoint.x - radius, y: lastPoint.y - radius, width: radius * 2, height: radius * 2)
-                context.fill(Path(ellipseIn: rect), with: .color(grenadeColor(grenade.type)))
+                context.fill(Path(ellipseIn: rect), with: .color(ReplayPalette.color(for: grenade.type)))
             }
-        }
-    }
-
-    private func grenadeColor(_ kind: GrenadeKind) -> Color {
-        switch kind {
-        case .smoke: return .gray
-        case .he: return .red
-        case .flash: return .yellow
-        case .fire: return .orange
-        case .decoy: return .purple
         }
     }
 
@@ -307,6 +371,7 @@ struct ReplayView: View {
         var context = context
         let fadeWindow = max(match.tickRate * 2, 1)
         for kill in round.events.kills where kill.tick <= tick && tick - kill.tick <= fadeWindow {
+            guard layers.showsKill(killerTeam: team(of: kill.killer), victimTeam: team(of: kill.victim)) else { continue }
             guard let killerPoint = position(playerIndex: kill.killer, atTick: kill.tick, pixel: pixel),
                   let victimPoint = position(playerIndex: kill.victim, atTick: kill.tick, pixel: pixel) else {
                 continue
@@ -329,8 +394,9 @@ struct ReplayView: View {
         return pixel(track.x[index], track.y[index])
     }
 
-    private func hasDiedBy(playerIndex: Int, tick: Int) -> Bool {
-        round.events.kills.contains { $0.victim == playerIndex && $0.tick <= tick }
+    /// Сторона игрока в этом раунде; `nil` для мира (`-1`) и игроков без данных.
+    private func team(of playerIndex: Int) -> Team? {
+        round.teams.indices.contains(playerIndex) ? round.teams[playerIndex] : nil
     }
 
     private func isBlinded(playerIndex: Int, tick: Int) -> Bool {
