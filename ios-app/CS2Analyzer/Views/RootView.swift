@@ -51,7 +51,13 @@ struct RootView: View {
             }
         }
         .sheet(isPresented: importSheetBinding) {
-            ImportProgressView(state: importCoordinator.state, onDismissError: importCoordinator.dismissError)
+            ImportProgressView(
+                state: importCoordinator.state,
+                onCancel: importCoordinator.cancel,
+                onDismissError: importCoordinator.dismissError
+            )
+            // Пока идёт разбор, закрыть лист можно только кнопкой «Отменить».
+            .interactiveDismissDisabled(importCoordinator.state.isBusy)
         }
         .sheet(isPresented: $isSettingsPresented) {
             SettingsView(library: library, settings: settings)

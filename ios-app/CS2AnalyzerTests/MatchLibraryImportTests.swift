@@ -42,4 +42,87 @@ final class MatchLibraryImportTests: XCTestCase {
         XCTAssertFalse(sawProgressAgain)
         XCTAssertEqual(summaryAgain.id, summary.id)
     }
+
+    // ---- отмена (этап N4) -----------------------------------------------------------------------
+
+    private func makeJunkFile() throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("junk-\(UUID().uuidString).dem")
+        try Data("не демка".utf8).write(to: url)
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func leftoverImportTempFiles() -> Set<String> {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: FileManager.default.temporaryDirectory.path)) ?? []
+        return Set(names.filter { $0.hasPrefix("import-") && $0.hasSuffix(".json.gz") })
+    }
+
+    func testCancelledBeforeStartThrowsCancelledAndStoresNothing() async throws {
+        let junk = try makeJunkFile() // демка не нужна: отмена срабатывает до обращения к мосту
+        let library = makeIsolatedLibrary()
+        let itemsBefore = library.items
+        let token = ParseCancellation()
+        token.cancel()
+        var progressCalls = 0
+
+        do {
+            _ = try await library.importDemo(at: junk, cancellation: token) { _ in progressCalls += 1 }
+            XCTFail("ожидали отмену")
+        } catch LocalParserError.cancelled {
+            // ожидаемо
+        }
+
+        XCTAssertEqual(progressCalls, 0)
+        XCTAssertEqual(library.items, itemsBefore)
+        XCTAssertEqual(library.cacheSizeBytes, 0)
+    }
+
+    func testWithoutCancelAJunkFileIsAParseFailureNotACancellation() async throws {
+        let junk = try makeJunkFile()
+        let library = makeIsolatedLibrary()
+
+        do {
+            _ = try await library.importDemo(at: junk) { _ in }
+            XCTFail("ожидали ошибку разбора")
+        } catch LocalParserError.cancelled {
+            XCTFail("без отмены это не должно быть .cancelled")
+        } catch LocalParserError.parseFailed {
+            // ожидаемо
+        }
+    }
+
+    func testCancellingDuringTheParseStoresNothingLeavesNoTempFilesAndALaterImportWorks() async throws {
+        guard let demoURL = sampleDemoURL() else {
+            throw XCTSkip("samples/test_demo.dem отсутствует (не в git)")
+        }
+        let library = makeIsolatedLibrary()
+        let itemsBefore = library.items
+        let tempFilesBefore = leftoverImportTempFiles()
+        let token = ParseCancellation()
+        var stages: [ParseStage] = []
+
+        do {
+            _ = try await library.importDemo(at: demoURL, cancellation: token) { progress in
+                stages.append(progress.stage)
+                if progress.stage == .players { token.cancel() }
+            }
+            XCTFail("ожидали отмену")
+        } catch LocalParserError.cancelled {
+            // ожидаемо
+        }
+
+        // Токен должен дойти до моста: разбор останавливается внутри прохода, а не доходит до конца
+        // (иначе результат «отменяется» уже только перед записью, и цена отмены — весь разбор).
+        XCTAssertEqual(stages, [.events, .players])
+
+        XCTAssertEqual(library.items, itemsBefore, "после отмены список не меняется")
+        XCTAssertEqual(library.cacheSizeBytes, 0, "после отмены в кэш ничего не записано")
+        XCTAssertEqual(leftoverImportTempFiles(), tempFilesBefore, "временный файл должен быть удалён")
+
+        // Ничего не «залипло»: следующий импорт тем же файлом с новым токеном проходит.
+        let summary = try await library.importDemo(at: demoURL, cancellation: ParseCancellation()) { _ in }
+        XCTAssertEqual(summary.map, "de_mirage")
+        XCTAssertTrue(library.items.contains { $0.id == summary.id })
+        XCTAssertGreaterThan(library.cacheSizeBytes, 0)
+    }
 }

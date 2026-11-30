@@ -105,13 +105,21 @@ final class MatchLibrary {
     /// Хэширует файл первым делом: если демка уже разобрана и версия формата не устарела,
     /// повторный разбор пропускается (`ipad-doc.md` разд. 9). `onProgress` зовётся с фонового
     /// потока — вызывающая сторона сама решает, как и когда переключиться на главный.
+    ///
+    /// `cancellation` (этап N4): отмена прерывает хеширование и разбор, а также не даёт записать
+    /// уже готовый результат в кэш — после отмены в `MatchStore` и в списке ничего не появляется,
+    /// временный файл удаляется; бросает `LocalParserError.cancelled`.
     @discardableResult
-    func importDemo(at url: URL, onProgress: @escaping (ParseProgress) -> Void) async throws -> MatchSummary {
+    func importDemo(
+        at url: URL,
+        cancellation: ParseCancellation = ParseCancellation(),
+        onProgress: @escaping (ParseProgress) -> Void
+    ) async throws -> MatchSummary {
         let store = self.store
         let maxCacheBytes = settings.maxCacheBytes
         let meta = try await Task.detached(priority: .userInitiated) {
             try withDemoFileAccess(url) { localURL -> CachedMatchMeta in
-                let id = try DemoHasher.sha256Hex(ofFileAt: localURL)
+                let id = try DemoHasher.sha256Hex(ofFileAt: localURL, cancellation: cancellation)
                 if let cached = store.meta(for: id), cached.schemaVersion == supportedSchemaVersion {
                     store.touch(id: id)
                     return cached
@@ -120,11 +128,14 @@ final class MatchLibrary {
                 let tmpOut = FileManager.default.temporaryDirectory
                     .appendingPathComponent("import-\(UUID().uuidString).json.gz")
                 defer { try? FileManager.default.removeItem(at: tmpOut) }
-                try LocalParser.parse(demoPath: localURL.path, outPath: tmpOut.path, onProgress: onProgress)
+                try LocalParser.parse(
+                    demoPath: localURL.path, outPath: tmpOut.path, cancellation: cancellation, onProgress: onProgress
+                )
 
                 let gzipped = try Data(contentsOf: tmpOut)
                 let json = try gzipped.gunzipped()
                 let match = try MatchModel.decode(from: json)
+                try cancellation.throwIfCancelled()
                 let meta = CachedMatchMeta(
                     id: id, map: match.map, scoreT: match.score.t, scoreCT: match.score.ct,
                     roundsCount: match.rounds.count, playersCount: match.players.count,

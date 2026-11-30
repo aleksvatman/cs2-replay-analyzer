@@ -1,10 +1,11 @@
 import SwiftUI
 
 /// Экран разбора демки на устройстве (этап I9): прогресс по стадиям или ошибка.
-/// Честное предупреждение про отмену (`ipad-doc.md` разд. 10) — закрытие этого листа не
-/// останавливает разбор, он всё равно досчитает до конца.
+/// Разбор можно остановить кнопкой «Отменить» (этап N4); лист нельзя закрыть смахиванием, пока
+/// идёт разбор или отмена.
 struct ImportProgressView: View {
     let state: ImportState
+    let onCancel: () -> Void
     let onDismissError: () -> Void
 
     var body: some View {
@@ -18,10 +19,16 @@ struct ImportProgressView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(stageLabel(progress.stage)), \(progress.percent)%")
-                Text("Разбор уже начался и продолжится, даже если закрыть этот экран.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                Button("Отменить", role: .cancel, action: onCancel)
+                    .buttonStyle(.bordered)
+            case .cancelling:
+                ProgressView {
+                    Text("Отмена…")
+                }
+                .accessibilityLabel("Отмена разбора")
+                Button("Отменить", role: .cancel, action: onCancel)
+                    .buttonStyle(.bordered)
+                    .disabled(true)
             case .failed(let message):
                 ContentUnavailableView {
                     Label("Не удалось разобрать демку", systemImage: "exclamationmark.triangle")
@@ -47,9 +54,13 @@ struct ImportProgressView: View {
 }
 
 #Preview {
-    ImportProgressView(state: .parsing(ParseProgress(stage: .players, percent: 42)), onDismissError: {})
+    ImportProgressView(state: .parsing(ParseProgress(stage: .players, percent: 42)), onCancel: {}, onDismissError: {})
 }
 
 #Preview {
-    ImportProgressView(state: .failed("демо повреждена"), onDismissError: {})
+    ImportProgressView(state: .cancelling, onCancel: {}, onDismissError: {})
+}
+
+#Preview {
+    ImportProgressView(state: .failed("демо повреждена"), onCancel: {}, onDismissError: {})
 }

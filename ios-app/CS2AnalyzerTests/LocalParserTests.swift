@@ -46,4 +46,96 @@ final class LocalParserTests: XCTestCase {
             XCTAssertTrue(error is LocalParserError)
         }
     }
+
+    // ---- отмена (этап N4) -----------------------------------------------------------------------
+
+    private func tempOut(_ name: String) -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("local-parser-\(name)-\(UUID().uuidString).json.gz")
+        addTeardownBlock { try? FileManager.default.removeItem(at: url) }
+        return url
+    }
+
+    private func assertCancelled(_ error: Error, file: StaticString = #filePath, line: UInt = #line) {
+        guard case LocalParserError.cancelled = error else {
+            return XCTFail("ожидали .cancelled, получили \(error)", file: file, line: line)
+        }
+    }
+
+    func testATokenCancelledBeforeTheCallThrowsCancelledAndWritesNothing() throws {
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        let out = tempOut("pre")
+        let token = ParseCancellation()
+        token.cancel()
+        var progressCalls = 0
+
+        XCTAssertThrowsError(
+            try LocalParser.parse(demoPath: demoPath, outPath: out.path, cancellation: token) { _ in progressCalls += 1 }
+        ) { assertCancelled($0) }
+
+        XCTAssertEqual(progressCalls, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    func testCancellingMidParseStopsInsideThePassAndWritesNothing() throws {
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        let out = tempOut("mid")
+        let token = ParseCancellation()
+        var stages: [ParseStage] = []
+
+        XCTAssertThrowsError(
+            try LocalParser.parse(demoPath: demoPath, outPath: out.path, cancellation: token) { progress in
+                stages.append(progress.stage)
+                if progress.stage == .players { token.cancel() }
+            }
+        ) { assertCancelled($0) }
+
+        XCTAssertEqual(stages, [.events, .players], "разбор должен остановиться внутри прохода игроков")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    func testAnUncancelledTokenParsesLikeNoToken() throws {
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        let plain = tempOut("plain")
+        let withToken = tempOut("token")
+
+        try LocalParser.parse(demoPath: demoPath, outPath: plain.path) { _ in }
+        try LocalParser.parse(demoPath: demoPath, outPath: withToken.path, cancellation: ParseCancellation()) { _ in }
+
+        XCTAssertEqual(try Data(contentsOf: plain), try Data(contentsOf: withToken))
+    }
+
+    func testAFreshTokenWorksAfterACancelledParse() throws {
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        let cancelledToken = ParseCancellation()
+        cancelledToken.cancel()
+        XCTAssertThrowsError(
+            try LocalParser.parse(demoPath: demoPath, outPath: tempOut("a").path, cancellation: cancelledToken) { _ in }
+        )
+
+        let out = tempOut("b")
+        XCTAssertNoThrow(
+            try LocalParser.parse(demoPath: demoPath, outPath: out.path, cancellation: ParseCancellation()) { _ in }
+        )
+        XCTAssertTrue(FileManager.default.fileExists(atPath: out.path))
+    }
+
+    func testBadInputStaysAParseFailureEvenWithACancelledToken() {
+        // Контракт моста (как в `parser-core`): сигнатура демки проверяется раньше токена, поэтому
+        // мусорный файл — ошибка разбора и без отмены, и с ней, а не «отмена».
+        let junk = FileManager.default.temporaryDirectory.appendingPathComponent("junk-\(UUID().uuidString).dem")
+        try? Data("не демка".utf8).write(to: junk)
+        addTeardownBlock { try? FileManager.default.removeItem(at: junk) }
+        let cancelled = ParseCancellation()
+        cancelled.cancel()
+
+        for (name, token) in [("j1", ParseCancellation?.none), ("j2", .some(cancelled))] {
+            XCTAssertThrowsError(
+                try LocalParser.parse(demoPath: junk.path, outPath: tempOut(name).path, cancellation: token) { _ in }
+            ) { error in
+                guard case LocalParserError.parseFailed = error else {
+                    return XCTFail("ожидали .parseFailed (\(name)), получили \(error)")
+                }
+            }
+        }
+    }
 }
