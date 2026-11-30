@@ -1,0 +1,194 @@
+import SwiftUI
+
+/// Цвета команд и гранат — те же, что на радаре, чтобы панель и точки читались как одно целое.
+enum ReplayPalette {
+    static func color(for team: Team) -> Color { team == .t ? .orange : .blue }
+
+    static func color(for kind: GrenadeKind) -> Color {
+        switch kind {
+        case .smoke: return .gray
+        case .he: return .red
+        case .flash: return .yellow
+        case .fire: return .orange
+        case .decoy: return .purple
+        }
+    }
+}
+
+/// Панель одной команды (этап N7, референс — трансляция): пять карточек игроков. Подписи стороны
+/// («Террористы»/«Контр-террористы») нет, чтобы не занимать место: сторона видна по цвету карточек
+/// и номеров; для VoiceOver у панели есть невидимая подпись.
+/// `strip` — компактная раскладка в ряд для портретной ориентации, `column` — столбец сбоку от
+/// радара. `opacity` — приглушение команды, не выбранной в фильтре слоёв (информация не пропадает).
+struct TeamPanelView: View {
+    enum Layout { case column, strip }
+
+    let panel: TeamPanel
+    let layout: Layout
+    var opacity: Double = 1
+
+    private var accessibilityTitle: String { panel.team == .ct ? "Контр-террористы" : "Террористы" }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch layout {
+            case .column:
+                VStack(spacing: 6) {
+                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team) }
+                }
+            case .strip:
+                HStack(alignment: .top, spacing: 6) {
+                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team) }
+                }
+            }
+        }
+        .opacity(opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityIdentifier("team-panel-\(panel.team.rawValue)")
+    }
+}
+
+/// Карточка игрока фиксированного размера: размер не зависит ни от инвентаря, ни от того, жив игрок —
+/// у каждой из строк своя заранее заданная высота, пустая строка просто остаётся пустой.
+///
+///  1. ник, номер и здоровье (полоса);
+///  2. убийства и смерти за матч;
+///  3. что в руке;
+///  4. инвентарь: главное оружие (или пистолет), гранаты, броня (со шлемом или без), набор сапёра;
+///  5. бомба, если есть.
+private struct PlayerRowView: View {
+    let row: TeamPanelRow
+    let team: Team
+
+    private enum Metrics {
+        static let header: CGFloat = 16
+        static let bar: CGFloat = 5
+        static let stats: CGFloat = 12
+        static let line: CGFloat = 13
+        static let spacing: CGFloat = 3
+        static let padding: CGFloat = 6
+    }
+
+    private var color: Color { ReplayPalette.color(for: team) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.spacing) {
+            header
+            ProgressView(value: Double(row.hp), total: 100)
+                .tint(row.hp > 40 ? .green : (row.hp > 15 ? .yellow : .red))
+                .frame(height: Metrics.bar)
+            Text("K \(row.kills)  D \(row.deaths)")
+                .font(.system(size: 10, weight: .medium, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .frame(height: Metrics.stats, alignment: .leading)
+            handLine
+            inventoryLine
+            bombLine
+        }
+        .padding(Metrics.padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.5), lineWidth: 1))
+        .opacity(row.isAlive ? 1 : 0.5)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityText)
+        .accessibilityIdentifier("player-row-\(row.playerIndex)")
+    }
+
+    private var header: some View {
+        HStack(spacing: 6) {
+            Text("\(row.slot)")
+                .font(.caption2.bold())
+                .foregroundStyle(.white)
+                .frame(width: Metrics.header, height: Metrics.header)
+                .background(color, in: Circle())
+                .accessibilityHidden(true)
+            Text(row.name)
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+            Spacer(minLength: 2)
+            Text(row.isAlive ? "\(row.hp)" : "—")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(.secondary)
+        }
+        .frame(height: Metrics.header)
+    }
+
+    /// Что игрок держит в руке сейчас.
+    private var handLine: some View {
+        line {
+            if let weapon = row.activeWeapon {
+                HStack(spacing: 4) {
+                    Image(systemName: InventoryItemKind.kind(ofItemNamed: weapon).symbolName)
+                        .font(.system(size: 10))
+                        .accessibilityHidden(true)
+                    Text(weapon).font(.caption2).lineLimit(1)
+                }
+            }
+        }
+    }
+
+    /// Главное оружие (или пистолет, если другого нет), гранаты, броня и набор сапёра.
+    private var inventoryLine: some View {
+        line {
+            if row.isAlive {
+                HStack(spacing: 5) {
+                    if let weapon = row.primary ?? row.pistol {
+                        Text(weapon).font(.caption2).lineLimit(1)
+                    }
+                    ForEach(row.grenades, id: \.kind) { grenade in
+                        HStack(spacing: 1) {
+                            Circle().fill(ReplayPalette.color(for: grenade.kind)).frame(width: 8, height: 8)
+                            if grenade.count > 1 { Text("\(grenade.count)").font(.system(size: 9)) }
+                        }
+                    }
+                    if row.armor > 0 {
+                        Label("\(row.armor)", systemImage: row.hasHelmet ? "shield.lefthalf.filled" : "shield")
+                            .labelStyle(.titleAndIcon)
+                            .font(.system(size: 10))
+                    }
+                    if row.hasDefuseKit {
+                        Image(systemName: "wrench.and.screwdriver").font(.system(size: 10))
+                    }
+                }
+                .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var bombLine: some View {
+        line {
+            if row.isAlive, row.hasBomb {
+                Label("C4", systemImage: "bolt.square.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.red)
+            }
+        }
+    }
+
+    /// Строка заранее заданной высоты: пустая остаётся пустой, размер карточки не меняется.
+    private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        HStack(spacing: 0) { content() }
+            .frame(maxWidth: .infinity, minHeight: Metrics.line, maxHeight: Metrics.line, alignment: .leading)
+    }
+
+    private var accessibilityText: String {
+        let score = "убийств \(row.kills), смертей \(row.deaths)"
+        guard row.isAlive else { return "\(row.slot). \(row.name), мёртв, \(score)" }
+        var parts = ["\(row.slot). \(row.name)", "здоровье \(row.hp)", score]
+        if let weapon = row.activeWeapon { parts.append("в руках \(weapon)") }
+        if row.armor > 0 { parts.append("броня \(row.armor)") }
+        if row.hasBomb { parts.append("несёт бомбу") }
+        return parts.joined(separator: ", ")
+    }
+}
+
+#Preview {
+    let row = TeamPanelRow(
+        slot: 1, playerIndex: 0, name: "player", isAlive: true, hp: 72, activeWeapon: "AK-47",
+        primary: "AK-47", pistol: "Glock-18", grenades: [GrenadeCount(kind: .flash, count: 2)],
+        hasBomb: true, armor: 100, hasHelmet: true, hasDefuseKit: false, money: 3000, kills: 3, deaths: 1
+    )
+    TeamPanelView(panel: TeamPanel(team: .t, rows: [row]), layout: .column).frame(width: 200).padding()
+}
