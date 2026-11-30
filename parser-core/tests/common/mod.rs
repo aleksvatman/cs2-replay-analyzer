@@ -49,8 +49,8 @@ pub fn check_invariants(m: &Match) {
 
         // Bomb: a plant may come after the round was already won, but never after the next round starts.
         let b = &r.bomb;
-        assert!(b.plant_tick.map_or(true, |t| t >= r.start_tick && t <= next.max(r.end_tick)), "{ctx}: plant tick");
-        assert!(b.planter.map_or(true, |p| (p as usize) < np) && b.defuser.map_or(true, |p| (p as usize) < np));
+        assert!(b.plant_tick.is_none_or(|t| t >= r.start_tick && t <= next.max(r.end_tick)), "{ctx}: plant tick");
+        assert!(b.planter.is_none_or(|p| (p as usize) < np) && b.defuser.is_none_or(|p| (p as usize) < np));
         assert!(b.carrier.iter().all(|c| valid(c.1) && (c.0 as usize) < n.max(1)), "{ctx}: carrier");
         assert!(b.track_x.len() <= n && b.track_x.len() == b.track_y.len() && b.track_x.len() == b.track_z.len());
         assert_eq!(b.defuser.is_some(), b.end_type == Some(BombEnd::Defused), "{ctx}");
@@ -69,7 +69,7 @@ pub fn check_invariants(m: &Match) {
             assert!(g.ticks.windows(2).all(|w| w[1] > w[0]), "{ctx}: grenade ticks increase");
             if let Some(a) = &g.area {
                 assert_eq!(a.start_tick, g.end_tick);
-                assert!(a.end_tick.map_or(true, |e| e > a.start_tick));
+                assert!(a.end_tick.is_none_or(|e| e > a.start_tick));
             }
         }
 
