@@ -15,7 +15,9 @@ enum ReplayPalette {
     }
 }
 
-/// Панель одной команды (этап N7, референс — трансляция): заголовок и пять карточек игроков.
+/// Панель одной команды (этап N7, референс — трансляция): пять карточек игроков. Подписи стороны
+/// («Террористы»/«Контр-террористы») нет, чтобы не занимать место: сторона видна по цвету карточек
+/// и номеров; для VoiceOver у панели есть невидимая подпись.
 /// `strip` — компактная раскладка в ряд для портретной ориентации, `column` — столбец сбоку от
 /// радара. `opacity` — приглушение команды, не выбранной в фильтре слоёв (информация не пропадает).
 struct TeamPanelView: View {
@@ -25,14 +27,10 @@ struct TeamPanelView: View {
     let layout: Layout
     var opacity: Double = 1
 
-    private var title: String { panel.team == .ct ? "Контр-террористы" : "Террористы" }
+    private var accessibilityTitle: String { panel.team == .ct ? "Контр-террористы" : "Террористы" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.caption.bold())
-                .foregroundStyle(ReplayPalette.color(for: panel.team))
-                .accessibilityAddTraits(.isHeader)
             switch layout {
             case .column:
                 VStack(spacing: 6) {
@@ -45,6 +43,8 @@ struct TeamPanelView: View {
             }
         }
         .opacity(opacity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(accessibilityTitle)
         .accessibilityIdentifier("team-panel-\(panel.team.rawValue)")
     }
 }
