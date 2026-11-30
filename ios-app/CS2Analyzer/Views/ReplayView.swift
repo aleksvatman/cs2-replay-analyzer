@@ -452,12 +452,6 @@ struct ReplayView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-
-                Spacer()
-                Text("Тик \(clock.tick) / \(round.endTick)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
             }
         }
     }
