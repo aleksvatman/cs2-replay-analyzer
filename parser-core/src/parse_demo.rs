@@ -365,18 +365,23 @@ const TICK_PROPS: [&str; 11] = [
     "X", "Y", "Z", "pitch", "yaw", "health", "team_num", "balance", "armor_value", "has_helmet", "has_defuser",
 ];
 
+const ROUND_TIME_PROP: &str = "CCSGameRulesProxy.CCSGameRules.m_iRoundTime";
+const C4_BLOW_PROP: &str = "CPlantedC4.m_flC4Blow";
+
 fn read_tick_rows(data: &[u8], ticks: Vec<i32>, cancel: Option<&CancelToken>) -> Result<Vec<TickRow>, ParseError> {
     use parser::maps::FRIENDLY_NAMES_MAPPING as FRIENDLY;
     let huf = create_huffman_lookup_table();
     let og = |name: &str| FRIENDLY.get(name).map_or(name.to_string(), |o| o.to_string());
     let mut props: Vec<String> = TICK_PROPS.iter().map(|n| og(n)).collect();
     props.push(og("cash_spent_this_round"));
-    props.extend(["inventory", "is_alive", "active_weapon_name"].map(og));
+    props.extend(["inventory", "is_alive", "active_weapon_name", "active_weapon_ammo", "total_ammo_left"].map(og));
     let inputs = ParserInputs {
         real_name_to_og_name: AHashMap::default(),
         wanted_players: vec![],
         wanted_player_props: props,
-        wanted_other_props: vec!["game_time".into()],
+        // Game rules for the in-game timer: round start time, round length (no friendly name), and
+        // the planted bomb's explosion time (`C4_BLOW_PROP`, added in the vendored demoparser2).
+        wanted_other_props: vec!["game_time".into(), og("round_start_time"), ROUND_TIME_PROP.into(), C4_BLOW_PROP.into()],
         wanted_prop_states: AHashMap::default(),
         wanted_ticks: ticks,
         wanted_events: vec![],
@@ -405,6 +410,9 @@ fn read_tick_rows(data: &[u8], ticks: Vec<i32>, cancel: Option<&CancelToken>) ->
     let (alive, weapon, inventory, game_time) = (col(IS_ALIVE_ID), col(WEAPON_NAME_ID), col(INVENTORY_ID), col(GAME_TIME_ID));
     let (hp, team, money, armor) = (named("health"), named("team_num"), named("balance"), named("armor_value"));
     let (helmet, defuser, spent) = (named("has_helmet"), named("has_defuser"), named("cash_spent_this_round"));
+    let (clip, reserve) = (named("active_weapon_ammo"), named("total_ammo_left"));
+    let by_name = |name: &str| out.prop_controller.name_to_id.get(name).and_then(|id| out.df.get(id));
+    let (round_start, round_time, c4_blow) = (named("round_start_time"), by_name(ROUND_TIME_PROP), by_name(C4_BLOW_PROP));
 
     let n = tick.len();
     let mut rows = Vec::with_capacity(n);
@@ -429,6 +437,11 @@ fn read_tick_rows(data: &[u8], ticks: Vec<i32>, cancel: Option<&CancelToken>) ->
             inventory: texts(inventory, i),
             spent: num(spent, i).map(|v| v as i32),
             game_time: num(game_time, i).map(|v| v as f32),
+            clip: num(clip, i).map(|v| v as i32),
+            reserve: num(reserve, i).map(|v| v as i32),
+            round_start: num(round_start, i).map(|v| v as f32),
+            round_time: num(round_time, i).map(|v| v as i32),
+            c4_blow: num(c4_blow, i).map(|v| v as f32),
         });
     }
     Ok(rows)

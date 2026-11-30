@@ -61,6 +61,14 @@ pub struct Round {
     /// Snapshot ticks: `start_tick`, +4, +8, ... up to `end_tick`. Every per-player array
     /// below has exactly this length (weapon/inventory are change lists instead).
     pub ticks: Vec<i32>,
+    /// The demo's game time at each snapshot, milliseconds (`game_time`, same length as `ticks`).
+    /// Not a straight function of the tick: pauses and timeouts stop it.
+    pub game_times: Vec<i32>,
+    /// `m_fRoundStartTime` at each snapshot, milliseconds of game time (same length as `ticks`):
+    /// the moment the live phase starts. During freeze time the in-game timer counts down to it.
+    pub round_starts: Vec<i32>,
+    /// Length of the live phase in seconds (`m_iRoundTime`, 115 in competitive).
+    pub round_time: Option<i32>,
     /// Side of each player in this round, indexed by `Player::index`.
     pub teams: Vec<Option<Team>>,
     /// Per-player data, indexed by `Player::index`.
@@ -92,6 +100,11 @@ pub struct PlayerTrack {
     pub weapon: Vec<(u32, u32)>,
     /// Money at each snapshot.
     pub money: Vec<i32>,
+    /// Rounds in the magazine / spare rounds of the active weapon at each snapshot, as the game
+    /// reports them (`m_iClip1`, `m_pReserveAmmo`). -1 when unknown or dead; knives and grenades
+    /// report their own values (a grenade: clip 0, reserve = how many are carried).
+    pub clip: Vec<i32>,
+    pub reserve: Vec<i32>,
     /// Inventory changes, see `InventoryChange`.
     pub inventory: Vec<InventoryChange>,
     /// Money spent during the buy phase (`cash_spent_this_round` at the end of freeze time).
@@ -159,6 +172,9 @@ pub struct Bomb {
     pub end_tick: Option<i32>,
     pub end_type: Option<BombEnd>,
     pub defuser: Option<u32>,
+    /// Game time (milliseconds) at which the planted bomb explodes (`m_flC4Blow`). The in-game
+    /// bomb timer is this minus `Round::game_times`. `null` if the bomb was never planted.
+    pub blow_time: Option<i32>,
     /// Who holds the bomb before the plant: `[snapshot index, player index]`, player -1 = lying
     /// on the ground. Recorded on the first snapshot and on every change.
     pub carrier: Vec<(u32, i32)>,
