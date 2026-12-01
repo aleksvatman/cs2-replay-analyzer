@@ -270,4 +270,13 @@ final class TeamPanelBuilderTests: XCTestCase {
         XCTAssertTrue((ct.rows + t.rows).allSatisfy { $0.ammo == nil })
         XCTAssertEqual(row(t, "alpha").activeWeapon, "AK-47", "остальное строки не страдает")
     }
+
+    // ---- деньги ---------------------------------------------------------------------------------------
+
+    func testZeroMoneyIsStillReported() {
+        var broke = match
+        broke.rounds[0].tracks[0].money = [0, 0, 0, 0]
+        XCTAssertEqual(row(panels(atTick: 1004, match: broke).t, "alpha").money, 0, "0 — это число, а не «нет данных»")
+        XCTAssertNil(row(panels(atTick: 1004).t, "charlie").money, "нет массива денег — нет значения")
+    }
 }
