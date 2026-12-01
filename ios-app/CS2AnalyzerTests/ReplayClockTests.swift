@@ -9,6 +9,20 @@ final class ReplayClockTests: XCTestCase {
         XCTAssertFalse(clock.isPlaying)
     }
 
+    func testResetStopsPlaybackAndRewindsToTheStartOfTheRound() {
+        let clock = ReplayClock(startTick: 100, endTick: 500, tickRate: 64)
+        clock.togglePlay()
+        clock.advance(by: 2) // 128 тиков -> 228
+        XCTAssertEqual(clock.tick, 228)
+        clock.speed = .double
+        clock.reset()
+        XCTAssertFalse(clock.isPlaying)
+        XCTAssertEqual(clock.tick, 100)
+        clock.advance(by: 1)
+        XCTAssertEqual(clock.tick, 100, "после сброса время не идёт, пока не нажали «играть»")
+        XCTAssertEqual(clock.speed, .double, "скорость — настройка пользователя, сброс её не трогает")
+    }
+
     func testAdvanceDoesNothingWhilePaused() {
         let clock = ReplayClock(startTick: 100, endTick: 500, tickRate: 64)
         clock.advance(by: 1)

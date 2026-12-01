@@ -41,6 +41,34 @@ final class ReplayUITests: XCTestCase {
         }
     }
 
+    /// Ушли с радара во время воспроизведения: повтор останавливается и сбрасывается, при новом
+    /// открытии он стоит на паузе с начала раунда.
+    func testLeavingTheReplayWhilePlayingStopsAndResetsIt() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        let play = app.buttons["replay-play-pause"]
+        XCTAssertTrue(play.waitForExistence(timeout: 8))
+        play.tap()
+        XCTAssertEqual(play.label, "Пауза", "воспроизведение пошло")
+        RunLoop.current.run(until: Date().addingTimeInterval(2.0))
+
+        // Назад к сводке раунда (кнопка «назад» в панели навигации ведёт на «Раунд 1»).
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Раунд")).firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        back.tap()
+        XCTAssertFalse(app.buttons["replay-play-pause"].waitForExistence(timeout: 2), "экран радара закрыт")
+
+        tapRow(app, startingWith: "Повтор")
+        let again = app.buttons["replay-play-pause"]
+        XCTAssertTrue(again.waitForExistence(timeout: 8))
+        XCTAssertEqual(again.label, "Воспроизвести", "повтор не продолжил играть")
+        let value = app.sliders.firstMatch.normalizedSliderPosition
+        XCTAssertLessThan(value, 0.02, "повтор начался с начала раунда")
+    }
+
     /// Поворот экрана не должен сам открывать список матчей поверх повтора (раньше в ландшафте
     /// боковая колонка `.all` появлялась сама). Только на симуляторе, как и весь `CS2AnalyzerUITests`.
     func testRotatingTheScreenDoesNotReopenTheMatchList() throws {

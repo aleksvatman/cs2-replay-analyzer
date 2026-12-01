@@ -121,6 +121,12 @@ struct ReplayView: View {
             legend
                 .padding()
         }
+        .onDisappear {
+            // Ушли с экрана радара (назад к статистике и дальше): остановить и сбросить повтор;
+            // к следующему открытию он начнётся с начала раунда.
+            clock.reset()
+            lastTickDate = nil
+        }
         .onChange(of: layers) { _, newValue in
             Self.layersStore.save(newValue)
         }
@@ -322,7 +328,7 @@ struct ReplayView: View {
         context.draw(resolved, at: CGPoint(x: plate.midX, y: plate.midY), anchor: .center)
     }
 
-    /// Гранаты: траектория полёта до текущего тика и, у дыма/огня, область эффекта.
+    /// Гранаты: сама граната в текущей точке полёта и, у дыма/огня, область эффекта (без линии траектории).
     private func drawGrenades(context: GraphicsContext, tick: Int, pixel: (Int, Int) -> CGPoint) {
         var context = context
         for grenade in round.grenades {
@@ -342,23 +348,9 @@ struct ReplayView: View {
 
             guard tick >= grenade.throwTick, tick <= grenade.endTick, !grenade.ticks.isEmpty else { continue }
 
-            var trail = Path()
-            var started = false
-            var lastPoint: CGPoint?
-            for i in grenade.ticks.indices {
-                guard grenade.ticks[i] <= tick else { break }
-                let point = pixel(grenade.x[i], grenade.y[i])
-                if !started {
-                    trail.move(to: point)
-                    started = true
-                } else {
-                    trail.addLine(to: point)
-                }
-                lastPoint = point
-            }
-            guard started else { continue }
-
-            context.stroke(trail, with: .color(ReplayPalette.color(for: grenade.type)), lineWidth: 1.5)
+            // Только сама граната (без линии траектории): последняя точка не позже текущего тика.
+            guard let last = grenade.ticks.lastIndex(where: { $0 <= tick }) else { continue }
+            let lastPoint: CGPoint? = pixel(grenade.x[last], grenade.y[last])
             if let lastPoint {
                 let radius: CGFloat = 4
                 let rect = CGRect(x: lastPoint.x - radius, y: lastPoint.y - radius, width: radius * 2, height: radius * 2)
