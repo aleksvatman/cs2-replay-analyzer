@@ -26,6 +26,9 @@ struct TeamPanelView: View {
     let panel: TeamPanel
     let layout: Layout
     var opacity: Double = 1
+    /// Выбранные игроки (этап N8) и касание карточки.
+    var selection = PlayerSelection()
+    var onSelect: (Int) -> Void = { _ in }
 
     private var accessibilityTitle: String { panel.team == .ct ? "Контр-террористы" : "Террористы" }
 
@@ -34,11 +37,11 @@ struct TeamPanelView: View {
             switch layout {
             case .column:
                 VStack(spacing: 6) {
-                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team) }
+                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team, selection: selection, onSelect: onSelect) }
                 }
             case .strip:
                 HStack(alignment: .top, spacing: 6) {
-                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team) }
+                    ForEach(panel.rows) { PlayerRowView(row: $0, team: panel.team, selection: selection, onSelect: onSelect) }
                 }
             }
         }
@@ -55,11 +58,13 @@ struct TeamPanelView: View {
 ///  1. ник, номер и здоровье (полоса);
 ///  2. убийства и смерти за матч, у правого края броня (со шлемом или без);
 ///  3. что в руке;
-///  4. инвентарь: главное оружие (или пистолет), гранаты, набор сапёра;
-///  5. бомба, если есть.
+///  4. инвентарь: главное оружие (или пистолет), гранаты (каждая кружком), набор сапёра и справа бомба;
+///  5. деньги.
 private struct PlayerRowView: View {
     let row: TeamPanelRow
     let team: Team
+    let selection: PlayerSelection
+    let onSelect: (Int) -> Void
 
     private enum Metrics {
         static let header: CGFloat = 16
@@ -94,13 +99,21 @@ private struct PlayerRowView: View {
             .frame(height: Metrics.stats)
             handLine
             inventoryLine
-            bombLine
+            moneyLine
         }
         .padding(Metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.5), lineWidth: 1))
-        .opacity(row.isAlive ? 1 : 0.5)
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(selection.isSelected(row.playerIndex) ? Color.white : color.opacity(0.5),
+                        lineWidth: selection.isSelected(row.playerIndex) ? 2 : 1)
+        )
+        // Мёртвый приглушён; невыбранный при выборе — тем же приглушением, что команда вне фильтра.
+        .opacity(min(row.isAlive ? 1 : 0.5, selection.opacity(forPlayer: row.playerIndex)))
+        .contentShape(RoundedRectangle(cornerRadius: 8))
+        .onTapGesture { onSelect(row.playerIndex) }
+        .accessibilityAddTraits(selection.isSelected(row.playerIndex) ? [.isButton, .isSelected] : .isButton)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText)
         .accessibilityIdentifier("player-row-\(row.playerIndex)")
@@ -151,18 +164,28 @@ private struct PlayerRowView: View {
     private var inventoryLine: some View {
         line {
             if row.isAlive {
-                HStack(spacing: 5) {
+                HStack(spacing: 3) {
                     if let weapon = row.primary ?? row.pistol {
                         Text(weapon).font(.caption2).lineLimit(1)
                     }
+                    // Каждая граната своим кружком (две световые — два кружка, без цифры).
                     ForEach(row.grenades, id: \.kind) { grenade in
                         HStack(spacing: 1) {
-                            Circle().fill(ReplayPalette.color(for: grenade.kind)).frame(width: 8, height: 8)
-                            if grenade.count > 1 { Text("\(grenade.count)").font(.system(size: 9)) }
+                            ForEach(0..<min(grenade.count, 4), id: \.self) { _ in
+                                Circle().fill(ReplayPalette.color(for: grenade.kind)).frame(width: 8, height: 8)
+                            }
                         }
                     }
                     if row.hasDefuseKit {
                         Image(systemName: "wrench.and.screwdriver").font(.system(size: 10))
+                    }
+                    Spacer(minLength: 2)
+                    // Бомба у правого края строки.
+                    if row.hasBomb {
+                        Label("C4", systemImage: "bolt.square.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.red)
+                            .fixedSize()
                     }
                 }
                 .foregroundStyle(.secondary)
@@ -170,12 +193,14 @@ private struct PlayerRowView: View {
         }
     }
 
-    private var bombLine: some View {
+    /// Деньги сейчас (в том числе 0); у мёртвого тоже, если данные есть.
+    private var moneyLine: some View {
         line {
-            if row.isAlive, row.hasBomb {
-                Label("C4", systemImage: "bolt.square.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.red)
+            if let money = row.money {
+                Text("$\(money)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("player-money-\(row.playerIndex)")
             }
         }
     }
@@ -194,6 +219,7 @@ private struct PlayerRowView: View {
         if let ammo = row.ammo { parts.append("патронов в обойме \(ammo.clip), в запасе \(ammo.reserve)") }
         if row.armor > 0 { parts.append("броня \(row.armor)") }
         if row.hasBomb { parts.append("несёт бомбу") }
+        if let money = row.money { parts.append("денег \(money)") }
         return parts.joined(separator: ", ")
     }
 }

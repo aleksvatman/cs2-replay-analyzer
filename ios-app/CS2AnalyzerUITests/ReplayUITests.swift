@@ -30,6 +30,7 @@ final class ReplayUITests: XCTestCase {
         // Образец разобран с игровым таймером и патронами (этап N7b): таймер на экране, у карточек патроны.
         XCTAssertTrue(app.descendants(matching: .any)["replay-timer"].waitForExistence(timeout: 3), "нет игрового таймера")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player-ammo-'")).firstMatch.exists, "нет патронов на карточках")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player-money-'")).firstMatch.exists, "нет денег на карточках")
 
         // Кнопка воспроизведения появляется только если есть и калибровка, и картинка
         // радара (иначе показан `ContentUnavailableView` без элементов управления).
@@ -39,6 +40,32 @@ final class ReplayUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
             attach(app, name: "05-replay-playing")
         }
+    }
+
+    /// Касание карточки выбирает игрока: появляется «Отменить выделение», он снимает выбор со всех.
+    func testTappingCardsSelectsPlayersAndClearButtonResetsThem() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let clear = app.buttons["replay-clear-selection"]
+        XCTAssertFalse(clear.exists, "без выбора кнопки нет")
+
+        let cards = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'"))
+        XCTAssertGreaterThanOrEqual(cards.count, 2)
+        cards.element(boundBy: 0).tap()
+        XCTAssertTrue(clear.waitForExistence(timeout: 2), "выбран игрок — кнопка появилась")
+        XCTAssertTrue(cards.element(boundBy: 0).isSelected)
+        cards.element(boundBy: 1).tap()
+        XCTAssertTrue(cards.element(boundBy: 1).isSelected, "второй игрок добавился к выбору")
+        XCTAssertTrue(cards.element(boundBy: 0).isSelected)
+
+        clear.tap()
+        XCTAssertFalse(clear.waitForExistence(timeout: 1), "после сброса кнопки нет")
+        XCTAssertFalse(cards.element(boundBy: 0).isSelected)
+        XCTAssertFalse(cards.element(boundBy: 1).isSelected)
     }
 
     /// Ушли с радара во время воспроизведения: повтор останавливается и сбрасывается, при новом

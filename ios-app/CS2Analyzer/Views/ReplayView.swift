@@ -13,6 +13,7 @@ struct ReplayView: View {
     @State private var showLegend = false
     @State private var layers: RadarLayers
     @State private var showLayers = false
+    @State private var selection = PlayerSelection()
     /// Номера игроков 1-5 в своей команде в этом раунде (для подписей на радаре и панелей).
     private let slots: [Int: Int]
 
@@ -52,21 +53,21 @@ struct ReplayView: View {
                         if wide {
                             HStack(alignment: .top, spacing: 12) {
                                 if let ct = panels.first(where: { $0.0.team == .ct }) {
-                                    TeamPanelView(panel: ct.0, layout: .column, opacity: ct.1).frame(width: 190)
+                                    TeamPanelView(panel: ct.0, layout: .column, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190)
                                 }
                                 radarWithControls(calibration: calibration, image: image)
                                 if let t = panels.first(where: { $0.0.team == .t }) {
-                                    TeamPanelView(panel: t.0, layout: .column, opacity: t.1).frame(width: 190)
+                                    TeamPanelView(panel: t.0, layout: .column, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190)
                                 }
                             }
                         } else {
                             VStack(spacing: 8) {
                                 if let ct = panels.first(where: { $0.0.team == .ct }) {
-                                    TeamPanelView(panel: ct.0, layout: .strip, opacity: ct.1)
+                                    TeamPanelView(panel: ct.0, layout: .strip, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) })
                                 }
                                 radarWithControls(calibration: calibration, image: image)
                                 if let t = panels.first(where: { $0.0.team == .t }) {
-                                    TeamPanelView(panel: t.0, layout: .strip, opacity: t.1)
+                                    TeamPanelView(panel: t.0, layout: .strip, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) })
                                 }
                             }
                         }
@@ -94,6 +95,16 @@ struct ReplayView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if selection.isActive {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        selection.clear()
+                    } label: {
+                        Label("Отменить выделение", systemImage: "person.crop.circle.badge.xmark")
+                    }
+                    .accessibilityIdentifier("replay-clear-selection")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showLayers.toggle()
@@ -260,7 +271,9 @@ struct ReplayView: View {
 
         for player in match.players {
             guard let team = round.teams[player.index],
-                  let teamOpacity = layers.playerOpacity(team: team) else { continue }
+                  let layerOpacity = layers.playerOpacity(team: team) else { continue }
+            // Команда вне фильтра слоёв и невыбранный игрок приглушаются одинаково (берём меньшее).
+            let teamOpacity = min(layerOpacity, selection.opacity(forPlayer: player.index))
             let track = round.tracks[player.index]
             guard let gamePoint = interpolation.point(x: track.x, y: track.y),
                   track.hp.indices.contains(hpIndex) else { continue }
