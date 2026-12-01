@@ -24,6 +24,8 @@ struct Bomb: Codable, Equatable {
     /// Выброс и подбор бомбы.
     var drops: [BombSpot] = []
     var pickups: [BombSpot] = []
+    /// Игровое время взрыва установленной бомбы, миллисекунды; `nil`, если не ставили или данных нет.
+    var blowTime: Int?
 }
 
 /// `[индекс снимка, игрок]`.

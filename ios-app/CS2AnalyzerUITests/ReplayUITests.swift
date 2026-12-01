@@ -27,6 +27,9 @@ final class ReplayUITests: XCTestCase {
         tapRow(app, startingWith: "Повтор")
         waitForRadarScreen(app)
         attach(app, name: "04-replay")
+        // Образец разобран с игровым таймером и патронами (этап N7b): таймер на экране, у карточек патроны.
+        XCTAssertTrue(app.descendants(matching: .any)["replay-timer"].waitForExistence(timeout: 3), "нет игрового таймера")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'player-ammo-'")).firstMatch.exists, "нет патронов на карточках")
 
         // Кнопка воспроизведения появляется только если есть и калибровка, и картинка
         // радара (иначе показан `ContentUnavailableView` без элементов управления).

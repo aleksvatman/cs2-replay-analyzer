@@ -147,6 +147,8 @@ struct ReplayView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
+            // Игровой таймер в левом углу, зеркально ленте убийств.
+            .overlay(alignment: .topLeading) { timerBadge }
             .frame(maxHeight: .infinity)
             controls
         }
@@ -500,6 +502,37 @@ struct ReplayView: View {
             marks.append(EventMark(tick: defuseEndTick, color: .blue))
         }
         return marks
+    }
+
+    // MARK: - Игровой таймер
+
+    /// Внутриигровой таймер (заморозка, раунд, бомба); без данных (старый матч) не показывается.
+    @ViewBuilder
+    private var timerBadge: some View {
+        if let reading = GameClock.reading(round: round, tick: clock.tick) {
+            HStack(spacing: 4) {
+                if reading.phase == .bomb {
+                    Image(systemName: "bolt.square.fill").accessibilityHidden(true)
+                }
+                Text(reading.text)
+                    .font(.title3.monospacedDigit().weight(.bold))
+            }
+            .foregroundStyle(reading.phase == .bomb ? Color.red : (reading.phase == .freeze ? .secondary : .primary))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(timerAccessibilityLabel(reading))
+            .accessibilityIdentifier("replay-timer")
+        }
+    }
+
+    private func timerAccessibilityLabel(_ reading: ClockReading) -> String {
+        switch reading.phase {
+        case .freeze: return "Заморозка, \(reading.text)"
+        case .live: return "До конца раунда \(reading.text)"
+        case .bomb: return "До взрыва бомбы \(reading.text)"
+        }
     }
 
     // MARK: - Лента убийств

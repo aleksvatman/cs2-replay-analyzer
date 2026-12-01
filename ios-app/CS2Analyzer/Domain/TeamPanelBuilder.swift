@@ -29,6 +29,14 @@ struct TeamPanelRow: Equatable, Identifiable {
     /// Убийства и смерти за матч к этому тику (`KillTally`).
     let kills: Int
     let deaths: Int
+    /// Патроны активного оружия; `nil`, если в руке не стрелковое оружие, игрок мёртв или данных нет.
+    var ammo: Ammo? = nil
+}
+
+/// Патроны: в обойме и запас для перезарядки.
+struct Ammo: Equatable {
+    let clip: Int
+    let reserve: Int
 }
 
 struct TeamPanel: Equatable {
@@ -111,6 +119,17 @@ enum TeamPanelBuilder {
         }
         let inventory = RoundSnapshot.inventory(track, atSnapshot: index)
         let active = RoundSnapshot.activeWeaponId(track, atSnapshot: index).flatMap(name(ofItem:))
+        // Патроны есть смысл показывать только у стрелкового оружия: у гранаты `reserve` — число
+        // таких гранат, у ножа значения не имеют смысла (`docs/format.md`).
+        var ammo: Ammo?
+        if let active, track.clip?.indices.contains(index) == true, track.reserve?.indices.contains(index) == true {
+            switch InventoryItemKind.kind(ofItemNamed: active) {
+            case .primary, .pistol:
+                let clip = track.clip![index], reserve = track.reserve![index]
+                if clip >= 0, reserve >= 0 { ammo = Ammo(clip: clip, reserve: reserve) }
+            case .grenade, .bomb, .knife, .equipment, .unknown: break
+            }
+        }
 
         return TeamPanelRow(
             slot: slot, playerIndex: player.index, name: player.name, isAlive: true,
@@ -124,7 +143,8 @@ enum TeamPanelBuilder {
             hasHelmet: (inventory?.flags ?? 0) & InventoryChange.helmetFlag != 0,
             hasDefuseKit: (inventory?.flags ?? 0) & InventoryChange.defuseKitFlag != 0,
             money: money,
-            kills: count.kills, deaths: count.deaths
+            kills: count.kills, deaths: count.deaths,
+            ammo: ammo
         )
     }
 }
