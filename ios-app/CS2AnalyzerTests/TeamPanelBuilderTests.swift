@@ -230,4 +230,44 @@ final class TeamPanelBuilderTests: XCTestCase {
         }
         XCTAssertEqual(Set(result.flatMap(\.rows).map(\.playerIndex)).count, 10, "все десять игроков разные")
     }
+
+    // ---- патроны ------------------------------------------------------------------------------------
+
+    func testAmmoOfAGunInHandIsClipAndReserveAtThatSnapshot() {
+        // alpha: AK-47 30/90 на снимке 0, 28/90 на снимке 1 (тик 1004).
+        XCTAssertEqual(row(panels(atTick: 1000).t, "alpha").ammo, Ammo(clip: 30, reserve: 90))
+        XCTAssertEqual(row(panels(atTick: 1005).t, "alpha").ammo, Ammo(clip: 28, reserve: 90))
+        // bravo: пистолет тоже стрелковое оружие.
+        XCTAssertEqual(row(panels(atTick: 1000).ct, "bravo").ammo, Ammo(clip: 12, reserve: 24))
+    }
+
+    func testAmmoIsHiddenForAGrenadeInHand() {
+        // Со снимка 2 у alpha в руке флешка: игра отдаёт clip 0 / reserve 2 (число гранат), это не патроны.
+        XCTAssertNil(row(panels(atTick: 1008).t, "alpha").ammo)
+    }
+
+    func testAmmoIsHiddenWhenUnknownOrWithoutAnActiveWeapon() {
+        // delta до снимка 1 без активного оружия (clip 25 в данных не показываем).
+        XCTAssertNil(row(panels(atTick: 1000).ct, "delta").ammo)
+        // Снимок 2: обойма 10, но запас -1 (неизвестен) — не показываем половину; снимок 3: в обойме 5, запас 0 — это настоящее значение.
+        XCTAssertNil(row(panels(atTick: 1008).ct, "delta").ammo)
+        XCTAssertEqual(row(panels(atTick: 1012).ct, "delta").ammo, Ammo(clip: 5, reserve: 0))
+    }
+
+    func testAmmoIsHiddenForADeadPlayer() {
+        // bravo на снимке 3 мёртв (hp 0, патроны -1), charlie убит по событию при hp 100 в данных.
+        XCTAssertNil(row(panels(atTick: 1012).ct, "bravo").ammo)
+        XCTAssertNil(row(panels(atTick: 1012).t, "charlie").ammo)
+    }
+
+    func testAmmoIsHiddenWhenTheMatchHasNoAmmoData() {
+        var old = match
+        for i in old.rounds[0].tracks.indices {
+            old.rounds[0].tracks[i].clip = nil
+            old.rounds[0].tracks[i].reserve = nil
+        }
+        let (ct, t) = panels(atTick: 1004, match: old)
+        XCTAssertTrue((ct.rows + t.rows).allSatisfy { $0.ammo == nil })
+        XCTAssertEqual(row(t, "alpha").activeWeapon, "AK-47", "остальное строки не страдает")
+    }
 }

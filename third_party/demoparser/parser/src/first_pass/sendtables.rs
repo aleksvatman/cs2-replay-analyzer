@@ -468,6 +468,13 @@ pub fn get_decoder_from_field(field: &Field) -> Result<Decoder, DemoParserError>
 }
 
 pub fn get_propinfo(field: &Field, path: &FieldPath) -> Option<FieldInfo> {
+    // `m_pReserveAmmo` is an array of two; both elements share one property id, so the last update
+    // wins and the value flips between them. Only element 0 is the reserve (local change, see README).
+    if let Field::Value(v) = field {
+        if v.full_name.ends_with(".m_pReserveAmmo") && path.path[1] != 0 {
+            return None;
+        }
+    }
     let mut fi = match field {
         Field::Value(v) => FieldInfo {
             decoder: v.decoder,

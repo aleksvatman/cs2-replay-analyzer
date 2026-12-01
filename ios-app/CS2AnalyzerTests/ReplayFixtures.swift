@@ -43,11 +43,17 @@ enum ReplayFixtures {
             InventoryChange(snapshotIndex: 2, armor: 100, flags: InventoryChange.helmetFlag, itemIds: [0, 1, 2, 3, 4, 4, 5]),
         ]
         alpha.money = [800, 800, 800, 800]
+        // Патроны: AK-47 в руке на снимках 0-1 (30/90, потом 28/90), с снимка 2 в руке флеш (clip 0, reserve 2 — число гранат).
+        alpha.clip = [30, 28, 0, 0]
+        alpha.reserve = [90, 90, 2, 2]
 
         var bravo = PlayerTrack()
         bravo.hp = [100, 100, 100, 0]
         bravo.weapon = [WeaponChange(snapshotIndex: 0, weaponId: 7)]
         bravo.inventory = [InventoryChange(snapshotIndex: 0, armor: 50, flags: 0, itemIds: [1, 7])]
+        // USP-S: 12/24 на снимках 0-2; на снимке 3 умер (-1, -1).
+        bravo.clip = [12, 12, 12, -1]
+        bravo.reserve = [24, 24, 24, -1]
 
         // Здоровье 100 весь раунд, но по `events.kills` убит (врагом delta) на тике 1010: «последнее убийство
         // раунда в hp не видно» (`CLAUDE.md`, особенности данных).
@@ -64,6 +70,9 @@ enum ReplayFixtures {
             )
         ]
         delta.money = [3000, 2900, 2900, 2900]
+        // M4A4 с снимка 1; на снимке 2 запас неизвестен (-1) при известной обойме 10, на снимке 3 запас 0 при обойме 5.
+        delta.clip = [25, 25, 10, 5]
+        delta.reserve = [90, 90, -1, 0]
 
         var echo = PlayerTrack()
         echo.hp = [100, 100, 100, 100]

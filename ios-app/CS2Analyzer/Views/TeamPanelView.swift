@@ -53,9 +53,9 @@ struct TeamPanelView: View {
 /// у каждой из строк своя заранее заданная высота, пустая строка просто остаётся пустой.
 ///
 ///  1. ник, номер и здоровье (полоса);
-///  2. убийства и смерти за матч;
+///  2. убийства и смерти за матч, у правого края броня (со шлемом или без);
 ///  3. что в руке;
-///  4. инвентарь: главное оружие (или пистолет), гранаты, броня (со шлемом или без), набор сапёра;
+///  4. инвентарь: главное оружие (или пистолет), гранаты, набор сапёра;
 ///  5. бомба, если есть.
 private struct PlayerRowView: View {
     let row: TeamPanelRow
@@ -78,10 +78,20 @@ private struct PlayerRowView: View {
             ProgressView(value: Double(row.hp), total: 100)
                 .tint(row.hp > 40 ? .green : (row.hp > 15 ? .yellow : .red))
                 .frame(height: Metrics.bar)
-            Text("K \(row.kills)  D \(row.deaths)")
-                .font(.system(size: 10, weight: .medium, design: .monospaced))
-                .foregroundStyle(.secondary)
-                .frame(height: Metrics.stats, alignment: .leading)
+            HStack(spacing: 0) {
+                Text("K \(row.kills)  D \(row.deaths)")
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                Spacer(minLength: 4)
+                if row.isAlive, row.armor > 0 {
+                    // Броня у правого края карточки (со шлемом или без).
+                    Label("\(row.armor)", systemImage: row.hasHelmet ? "shield.lefthalf.filled" : "shield")
+                        .labelStyle(.titleAndIcon)
+                        .font(.system(size: 10))
+                        .accessibilityIdentifier("player-armor-\(row.playerIndex)")
+                }
+            }
+            .foregroundStyle(.secondary)
+            .frame(height: Metrics.stats)
             handLine
             inventoryLine
             bombLine
@@ -124,12 +134,20 @@ private struct PlayerRowView: View {
                         .font(.system(size: 10))
                         .accessibilityHidden(true)
                     Text(weapon).font(.caption2).lineLimit(1)
+                    Spacer(minLength: 2)
+                    if let ammo = row.ammo {
+                        // Обойма / запас напротив названия оружия.
+                        Text("\(ammo.clip)/\(ammo.reserve)")
+                            .font(.system(size: 10, weight: .medium, design: .monospaced))
+                            .foregroundStyle(ammo.clip == 0 ? .red : .secondary)
+                            .accessibilityIdentifier("player-ammo-\(row.playerIndex)")
+                    }
                 }
             }
         }
     }
 
-    /// Главное оружие (или пистолет, если другого нет), гранаты, броня и набор сапёра.
+    /// Главное оружие (или пистолет, если другого нет), гранаты и набор сапёра.
     private var inventoryLine: some View {
         line {
             if row.isAlive {
@@ -142,11 +160,6 @@ private struct PlayerRowView: View {
                             Circle().fill(ReplayPalette.color(for: grenade.kind)).frame(width: 8, height: 8)
                             if grenade.count > 1 { Text("\(grenade.count)").font(.system(size: 9)) }
                         }
-                    }
-                    if row.armor > 0 {
-                        Label("\(row.armor)", systemImage: row.hasHelmet ? "shield.lefthalf.filled" : "shield")
-                            .labelStyle(.titleAndIcon)
-                            .font(.system(size: 10))
                     }
                     if row.hasDefuseKit {
                         Image(systemName: "wrench.and.screwdriver").font(.system(size: 10))
@@ -178,6 +191,7 @@ private struct PlayerRowView: View {
         guard row.isAlive else { return "\(row.slot). \(row.name), мёртв, \(score)" }
         var parts = ["\(row.slot). \(row.name)", "здоровье \(row.hp)", score]
         if let weapon = row.activeWeapon { parts.append("в руках \(weapon)") }
+        if let ammo = row.ammo { parts.append("патронов в обойме \(ammo.clip), в запасе \(ammo.reserve)") }
         if row.armor > 0 { parts.append("броня \(row.armor)") }
         if row.hasBomb { parts.append("несёт бомбу") }
         return parts.joined(separator: ", ")

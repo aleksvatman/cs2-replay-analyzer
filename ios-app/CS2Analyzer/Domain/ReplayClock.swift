@@ -74,6 +74,12 @@ final class ReplayClock {
         }
     }
 
+    /// Остановить и вернуться к началу раунда (экран радара закрыт).
+    func reset() {
+        isPlaying = false
+        preciseTick = Double(startTick)
+    }
+
     func togglePlay() {
         if tick >= endTick {
             preciseTick = Double(startTick)
