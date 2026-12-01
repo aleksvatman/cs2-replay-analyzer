@@ -221,3 +221,44 @@ fn game_clock_matches_the_game_rules() {
     assert_eq!(r1.bomb.blow_time, Some(r1.game_times[2048] + 40_000));
 }
 
+
+#[test]
+fn reserve_ammo_is_the_games_own_count() {
+    let Some(path) = demo() else {
+        eprintln!("skipped: no samples/test_demo.dem");
+        return;
+    };
+    let m = parser_core::parse_file(&path, None).unwrap();
+    // Pistol round: everybody holds the starting pistol with a full magazine and the game's own
+    // spare ammunition (P2000 13/52, Glock-18 20/120). The values come from the game, not from us.
+    let r1 = &m.rounds[0];
+    let mut seen = 0;
+    for t in &r1.tracks {
+        let Some(&(_, w)) = t.weapon.first() else { continue };
+        match m.weapons[w as usize].as_str() {
+            "P2000" => assert_eq!((t.clip[0], t.reserve[0]), (13, 52)),
+            "Glock-18" => assert_eq!((t.clip[0], t.reserve[0]), (20, 120)),
+            _ => continue,
+        }
+        seen += 1;
+    }
+    assert_eq!(seen, 9, "nine of ten players start with a pistol in hand (the tenth carries the bomb)");
+
+    // A rifle's spare ammunition never exceeds the game's 90 and reaches it at full supply (the value
+    // used to flip to the other element of the array, giving 0 and 1).
+    let (mut max_ak, mut ak_snapshots) = (0, 0);
+    for r in &m.rounds {
+        for t in &r.tracks {
+            for (i, &c) in t.clip.iter().enumerate() {
+                let w = t.weapon.iter().rev().find(|(s, _)| *s as usize <= i).map(|&(_, w)| m.weapons[w as usize].as_str());
+                if w == Some("AK-47") && c > 0 {
+                    max_ak = max_ak.max(t.reserve[i]);
+                    ak_snapshots += 1;
+                    assert!(t.reserve[i] > 1, "AK-47 reserve {} looks like the other array element", t.reserve[i]);
+                }
+            }
+        }
+    }
+    assert_eq!(max_ak, 90);
+    assert!(ak_snapshots > 100);
+}

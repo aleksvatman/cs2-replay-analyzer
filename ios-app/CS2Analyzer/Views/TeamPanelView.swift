@@ -126,9 +126,8 @@ private struct PlayerRowView: View {
                     Text(weapon).font(.caption2).lineLimit(1)
                     Spacer(minLength: 2)
                     if let ammo = row.ammo {
-                        // Только обойма напротив названия оружия: `reserve` в демках то число магазинов,
-                        // то 0 (см. summary.md №41), показывать его нельзя, пока данные не разобраны.
-                        Text("\(ammo.clip)")
+                        // Обойма / запас напротив названия оружия.
+                        Text("\(ammo.clip)/\(ammo.reserve)")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(ammo.clip == 0 ? .red : .secondary)
                             .accessibilityIdentifier("player-ammo-\(row.playerIndex)")
@@ -187,7 +186,7 @@ private struct PlayerRowView: View {
         guard row.isAlive else { return "\(row.slot). \(row.name), мёртв, \(score)" }
         var parts = ["\(row.slot). \(row.name)", "здоровье \(row.hp)", score]
         if let weapon = row.activeWeapon { parts.append("в руках \(weapon)") }
-        if let ammo = row.ammo { parts.append("патронов в обойме \(ammo.clip)") }
+        if let ammo = row.ammo { parts.append("патронов в обойме \(ammo.clip), в запасе \(ammo.reserve)") }
         if row.armor > 0 { parts.append("броня \(row.armor)") }
         if row.hasBomb { parts.append("несёт бомбу") }
         return parts.joined(separator: ", ")

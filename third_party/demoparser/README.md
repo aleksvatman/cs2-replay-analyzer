@@ -30,6 +30,10 @@ them (cancelling a parse, stage N2 of `next-plan.md`).
   rules property. For this `is_grenade_or_weapon` no longer treats `CPlantedC4` as a weapon class (its name
   contains "C4"), and `should_emit_prop_to_listen` lets its properties through. Tests:
   `parser-core/tests/sample_demo.rs::game_clock_matches_the_game_rules` and the shared invariants.
+- Reserve ammunition (stage N7c): `m_pReserveAmmo` is an array of two elements that share one property
+  id, so the value kept flipping between them (a weapon showed e.g. 0 or 1 instead of 90). `get_propinfo`
+  (`first_pass/sendtables.rs`) now ignores every element but the first. Tests:
+  `parser-core/tests/sample_demo.rs::reserve_ammo_is_the_games_own_count`.
 - Any further local change must be listed here.
 
 ## Updating

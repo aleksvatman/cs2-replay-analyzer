@@ -102,7 +102,7 @@ pub struct PlayerTrack {
     pub money: Vec<i32>,
     /// Rounds in the magazine / spare rounds of the active weapon at each snapshot, as the game
     /// reports them (`m_iClip1`, `m_pReserveAmmo`). -1 when unknown or dead; knives and grenades
-    /// report their own values (a grenade: clip 0, reserve = how many are carried).
+    /// report values that are not ammunition (clip 0; reserve 0 or 1), show them for guns only.
     pub clip: Vec<i32>,
     pub reserve: Vec<i32>,
     /// Inventory changes, see `InventoryChange`.
