@@ -58,7 +58,7 @@ struct TeamPanelView: View {
 ///  1. ник, номер и здоровье (полоса);
 ///  2. убийства и смерти за матч, у правого края броня (со шлемом или без);
 ///  3. что в руке;
-///  4. инвентарь: главное оружие (или пистолет), гранаты (каждая кружком), набор сапёра и справа бомба;
+///  4. инвентарь: главное оружие (или пистолет), гранаты (каждая кружком) и справа набор сапёра или бомба;
 ///  5. деньги.
 private struct PlayerRowView: View {
     let row: TeamPanelRow
@@ -104,11 +104,7 @@ private struct PlayerRowView: View {
         .padding(Metrics.padding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8)
-                .stroke(selection.isSelected(row.playerIndex) ? Color.white : color.opacity(0.5),
-                        lineWidth: selection.isSelected(row.playerIndex) ? 2 : 1)
-        )
+        .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.5), lineWidth: 1))
         // Мёртвый приглушён; невыбранный при выборе — тем же приглушением, что команда вне фильтра.
         .opacity(min(row.isAlive ? 1 : 0.5, selection.opacity(forPlayer: row.playerIndex)))
         .contentShape(RoundedRectangle(cornerRadius: 8))
@@ -176,11 +172,11 @@ private struct PlayerRowView: View {
                             }
                         }
                     }
-                    if row.hasDefuseKit {
-                        Image(systemName: "wrench.and.screwdriver").font(.system(size: 10))
-                    }
                     Spacer(minLength: 2)
-                    // Бомба у правого края строки.
+                    // Набор сапёра и бомба у правого края строки (вместе у одного игрока не бывают).
+                    if row.hasDefuseKit {
+                        Image(systemName: "wrench.and.screwdriver").font(.system(size: 10)).fixedSize()
+                    }
                     if row.hasBomb {
                         Label("C4", systemImage: "bolt.square.fill")
                             .font(.system(size: 10, weight: .semibold))
