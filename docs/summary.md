@@ -71,7 +71,6 @@ The first estimate for iPad 7 was 40-55 s with a footprint of about 350 MB; meas
 - There is no small demo for CI (it or Git LFS is needed).
 - Risk: the demo format changes with game updates (two formats of `round_end` have already been met).
 - Interpolation of the position and the angle was added in I4 after the owner's remark (it was jerky at 16 frames a second); the smoothness after that has not been checked again on the device.
-- The Axum server: stages S1-S9 are merged into `main` (`docs/server-doc.md`). Left: a check on a real VPS with HTTPS.
 - Screen rotation is not checked automatically (a known mismatch in `XCUIDevice`/the simulator between "device orientation" and "interface orientation", not a bug of the app); a manual check on iPad 7 is needed.
 - Importing a demo (I9) is not checked by hand to the end through the real Files picker on the device (choosing a file → progress → an open match); the logic itself is checked by an end-to-end unit test through the real bridge, but interaction with the system Files UI was not automated; the owner's manual check on iPad 7 is needed, as with screen rotation.
 - When new functions are added to the C interface of `ios-bridge`, Xcode may not notice that the header of the `.xcframework` has changed (the Clang module cache is not in the build dependency graph); if "cannot find X in scope" appears after such a change, `rm -rf ~/Library/Developer/Xcode/DerivedData/ModuleCache.noindex` and a rebuild help.

@@ -17,7 +17,7 @@ transitive dependency of `parser` (the `demoparser2` core, the crate used by
 ~/.cargo/git/checkouts/demoparser-*/*/src/csgoproto/GameTracking-CS2/game/csgo/pak01_dir/resource/overviews/de_ancient.txt
 ```
 
-(the path depends on the `demoparser2`/`PROTO_COMMIT` version; if the file is missing, it appears
+(the path depends on the `demoparser2` version; if the file is missing, it appears
 after `cargo build` in the repository root).
 
 The other official maps (`cs_italy`, `cs_office`, `de_anubis`, `de_cache`, `de_dust`, `de_dust2`,

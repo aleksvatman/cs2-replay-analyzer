@@ -155,3 +155,7 @@ The owner added radar images of 16 more maps: Italy, Office, Anubis, Cache, Cobb
 ### No. 52 (PR No. 52): README and the layout of the documents
 
 A `README.md` with screenshots, build instructions and a list of documents. The documents moved from the root to `docs/`, finished plans and research to `docs/archive/`. `summary.md` is split: the current state stays in it, the course of the work is in `docs/history.md`. References in the documents and in code comments point to the new places; no code changed.
+
+### No. 53 (PR No. 53): the server is removed
+
+By the owner's decision everything about the server is removed, because the app does not use it: the crate `server/`, `deploy/`, `Dockerfile`, `.dockerignore`, its specification and measurements, the network plan in `docs/ipad-doc.md`. The parser, the bridge and the app did not change (only comments). The older entries above and the plans in `docs/archive/` still mention the server as a record of the past; the code is in the git history.

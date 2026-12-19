@@ -87,31 +87,9 @@ Taken on a real iPad of the 7th generation (A10 Fusion, 3 GB of memory, iPadOS 1
 What the measurements showed:
 
 - The time is much better than the estimate in `docs/parser-doc.md` sec. 6 (40-55 s for a full match): in reality about 25 s. iPad 7 is about 2.8 times slower than a Mac M1 Pro (9.0 s), not 4-6 times as assumed. The short demo is about 3.2 times slower than on the Mac (1.3 s).
-- The result size (3292 KB) equals the Mac measurement (3.3 MB) up to rounding: parsing on the device gives the same result as on the server/Mac, as it should (the same `parser-core`).
+- The result size (3292 KB) equals the Mac measurement (3.3 MB) up to rounding: parsing on the device gives the same result as on the Mac, as it should (the same `parser-core`).
 - The peak resident memory on the full match is 838-855 MB, noticeably below the estimated app limit on iPad 7 (1.4-2 GB, the estimate itself is not checked): there is a margin. The spread of the peak between runs (220 MB for the short demo against 314 MB when measured right after the full match in one process) is memory the process has not yet returned to the system after the previous parsing, not the contribution of the short demo itself; to compare with the Mac measurements, the resident memory growth during a particular call (the row above) is more telling.
 - Both measurements were taken with demos already copied to the app's `Documents` (not bundled): the file path is no different from what `fileImporter` + `withDemoFileAccess` give in the real scenario (`Storage/DemoFileAccess.swift`).
-
-## Server (`server/`, stage S7)
-
-Taken on the same Mac (M1 Pro, 16 GB), a release build of the server, the script `server/scripts/load-test.sh`: the server starts on a free port, the demos are uploaded at the same time with curl, then we wait for the end of the parsing. The memory peak is the maximum RSS of the server process (it includes the mapped demo files, which the system evicts when memory is short). The three full matches are one file (410 MB) and two copies of it with added bytes (otherwise the duplicate check would work).
-
-| Scenario | Upload | All done | Server memory peak | One parsing |
-|---|---|---|---|---|
-| 1 full match | 1.8 s | 13.7 s | 853 MB | 11.9 s |
-| 3 full matches, 1 parsing at a time | 2.8 s | 39.2 s | 1038 MB | 12.0 s |
-| 3 full matches, 2 parsings in parallel | 2.1 s | 26.3 s | 1674 MB | 12.0-12.4 s |
-| 3 full matches, 3 parsings in parallel | 2.1 s | 16.4 s | 2507 MB | 13.0-14.2 s |
-
-What follows from this:
-
-- Uploading does not load the memory: three uploads of 410 MB at the same time are accepted in 2-3 seconds, and the server memory stays at tens of megabytes (the stream is written to disk in portions). The growth of the peak in the table comes from the parsing.
-- The memory grows almost linearly with the number of parallel parsings, about 0.8 GB per parsing of a full match. The time of one parsing hardly grows (12 s against 13-14 s with 3 in parallel, the M1 Pro has 10 cores), and the total time falls almost threefold. On a machine with fewer cores the gain will be smaller.
-- The results of all nine parsings are the same: 24 rounds, score 11:13.
-- The parsing time through the server (about 12 s) includes compressing the result with gzip, so it is 3 seconds longer than the parser's own (9 s).
-- `MAX_PARALLEL_PARSES` should be chosen by memory: 1 parsing needs at least 1.5-2 GB for the server or container, 2 parsings about 3 GB, 3 parsings about 4 GB.
-- The short demo (58 MB) through the server: 2.0 s of parsing, memory peak 211 MB.
-
-The server tests (76 of them, `cargo test -p server`) include a run of the real short demo over HTTP with a byte-by-byte comparison of the result with the reference `samples/test_demo.expected.json.gz` (both compressed and unpacked) and a restart check: matches interrupted by a crash are parsed again, lost ones are marked `failed`, upload leftovers are deleted.
 
 ## What the tests check
 
@@ -132,4 +110,3 @@ The server tests (76 of them, `cargo test -p server`) include a run of the real 
 - Overtime: neither demo has it.
 - Matches without `begin_new_match`, demos with pauses and time-outs, other modes.
 - Demos after game updates: the format changes, the demoparser2 dependency is pinned to a commit.
-- The server on another machine and under a real network load (uploading from a tablet over a mobile network, long connections): the measurements were made on one machine through localhost.

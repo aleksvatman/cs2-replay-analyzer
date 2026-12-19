@@ -10,8 +10,7 @@ them (cancelling a parse, stage N2 of `docs/archive/next-plan.md`).
 - `csgoproto/build.rs` removed. Upstream clones the *current* `GameTracking-CS2` on every build
   and regenerates `src/protobuf.rs`, so builds on different days could differ. Here
   `csgoproto/src/protobuf.rs` is committed as generated from `GameTracking-CS2` commit
-  `cce7bf1f190144c1c08fb0fe75fd3c9514f2637f` (the commit the server was tested with; the previous
-  `PROTO_COMMIT` of the `Dockerfile`). `prost-build` is no longer a build dependency.
+  `cce7bf1f190144c1c08fb0fe75fd3c9514f2637f` (the commit all the measurements were made with). `prost-build` is no longer a build dependency.
 - Removed: `csgoproto/src/main.rs` and `csgoproto/src/parser.rs` (the generator tool for
   `maps.rs`/`message_type.rs`), `parser/src/bin/` (benchmark), `[profile.*]` sections of both
   `Cargo.toml` (ignored in non-root packages anyway), the sample demo, benchmarks and docs.

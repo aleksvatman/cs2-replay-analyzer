@@ -1,6 +1,6 @@
 # CS2 demo parser in Rust: specification
 
-parser-core is a Rust library that reads a .dem file and returns compact JSON with everything the app needs for a smooth 2D replay of a match. The same library works both on the server and on an iPad.
+parser-core is a Rust library that reads a .dem file and returns compact JSON with everything the app needs for a smooth 2D replay of a match. The same library works on a Mac (tests, measurements) and on an iPad.
 
 ## 1. Goal and limits of the first version
 
@@ -70,7 +70,7 @@ The order of work: read the demo header (map, tick rate), split the match into r
 
 The parser is built on the demoparser2 core. The core takes `&[u8]`, so there is no real streaming: the file is mapped into memory with mmap (the system evicts the pages). Whether this is enough for an iPad with 3 GB of memory is checked in stage 9.
 
-Public interface of the library (`lib.rs`): `parse_file(path, progress)` and `parse_bytes(&[u8], progress)` return `Match` or `ParseError`; `to_json`, `write_json` and `parse_file_to_json` give compact JSON. The progress callback is optional and is needed both by the server and by the indicator in the app. The core gives no hook inside a pass, so the callback is called at step boundaries (events, players, grenades, assembly), `percent` grows monotonically from 0 to 100. Junk input returns an error and does not crash: the demo signature is checked, panics of the core are caught (embedding code must not use `panic = "abort"`).
+Public interface of the library (`lib.rs`): `parse_file(path, progress)` and `parse_bytes(&[u8], progress)` return `Match` or `ParseError`; `to_json`, `write_json` and `parse_file_to_json` give compact JSON. The progress callback is optional and is needed by the indicator in the app. The core gives no hook inside a pass, so the callback is called at step boundaries (events, players, grenades, assembly), `percent` grows monotonically from 0 to 100. Junk input returns an error and does not crash: the demo signature is checked, panics of the core are caught (embedding code must not use `panic = "abort"`).
 
 ## 5. Crate structure
 
@@ -84,7 +84,7 @@ The `parser-core/` folder inside the Cargo workspace:
 - `src/error.rs`, error types.
 - `tests/`, tests on a small demo and a comparison with the reference JSON from `samples/`.
 
-Rules: no dependencies on Axum, Tokio or platform code. Parsing is synchronous and CPU-heavy, and the caller decides on which thread to run it.
+Rules: no dependencies on network or platform code. Parsing is synchronous and CPU-heavy, and the caller decides on which thread to run it.
 
 ## 6. Known risks
 

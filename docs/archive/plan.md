@@ -1,5 +1,7 @@
 # Project plan: a CS2 demo analyzer for iPad
 
+> The original plan, kept for history. The server described here was removed on 2026-12-19, the app parses demos only on the device.
+
 The parser is written in Rust as a separate library. First it works on the server, then the same code is connected to an iPad app in Swift and SwiftUI, so that demos can also be parsed offline.
 
 ## 1. General architecture
