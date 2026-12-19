@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Экран разбора демки на устройстве (этап I9): прогресс по стадиям или ошибка.
-/// Разбор можно остановить кнопкой «Отменить» (этап N4); лист нельзя закрыть смахиванием, пока
-/// идёт разбор или отмена.
+/// Screen of parsing a demo on the device (stage I9): progress by stages or an error.
+/// Parsing can be stopped with the "Cancel" button (stage N4); the sheet cannot be swiped away while
+/// parsing or cancelling is in progress.
 struct ImportProgressView: View {
     let state: ImportState
     let onCancel: () -> Void

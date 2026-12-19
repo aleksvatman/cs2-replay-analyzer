@@ -1,10 +1,10 @@
 import SwiftUI
 import UIKit
 
-/// Отключает системные жесты от левого края («назад» и выезд списка матчей), пока открыт инструмент
-/// рисования: иначе штрих от края закрывает раунд и стирает рисунок (решение владельца, план III).
-/// Кнопки навигационной панели работают как обычно. При закрытии инструмента и уходе с экрана
-/// возвращаются прежние значения.
+/// Disables the system gestures from the left edge ("back" and opening the match list) while the drawing
+/// tool is open: otherwise a stroke from the edge closes the round and loses the drawing (owner's decision, plan III).
+/// The navigation bar buttons work as usual. When the tool is closed or the screen is left,
+/// the previous values are restored.
 struct EdgeSwipeBlocker: UIViewControllerRepresentable {
     let isBlocking: Bool
 
@@ -22,7 +22,7 @@ struct EdgeSwipeBlocker: UIViewControllerRepresentable {
         var isBlocking = false {
             didSet { if isBlocking != oldValue { apply() } }
         }
-        /// Что вернуть после рисования; пусто, если сейчас ничего не отключено.
+        /// What to restore after drawing; empty if nothing is disabled now.
         private var restore: [() -> Void] = []
 
         override func viewDidLoad() {
@@ -43,13 +43,13 @@ struct EdgeSwipeBlocker: UIViewControllerRepresentable {
         private func apply() {
             guard isBlocking else { return restoreGestures() }
             guard restore.isEmpty else { return }
-            // Стеков может быть несколько (свой у колонки и вложенный `NavigationStack`).
+            // There may be several stacks (the column's own one and the nested `NavigationStack`).
             var ancestor = parent
             while let controller = ancestor {
                 if let pop = (controller as? UINavigationController)?.interactivePopGestureRecognizer {
                     disable(pop)
                 }
-                // Не `presentsWithGesture = false`: оно прячет и кнопку списка матчей.
+                // Not `presentsWithGesture = false`: it also hides the match list button.
                 if let split = controller as? UISplitViewController {
                     split.view.gestureRecognizers?.filter { $0 is UIPanGestureRecognizer }.forEach(disable)
                 }

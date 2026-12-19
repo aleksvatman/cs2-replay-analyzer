@@ -4,11 +4,11 @@ import Observation
 enum ImportState: Equatable {
     case idle
     case parsing(ParseProgress)
-    /// Отмена запрошена, разбор ещё доходит до ближайшей проверки (кадр демки) и освобождает память.
+    /// Cancelling was requested, the parser is still getting to the nearest check (a demo frame) and freeing memory.
     case cancelling
     case failed(String)
 
-    /// Идёт работа: повторный импорт и закрытие листа недоступны.
+    /// Work is in progress: another import and closing the sheet are unavailable.
     var isBusy: Bool {
         switch self {
         case .parsing, .cancelling: return true
@@ -16,17 +16,17 @@ enum ImportState: Equatable {
         }
     }
 
-    /// Кнопку «Отменить» можно нажать только пока идёт разбор, не повторно.
+    /// "Cancel" can be pressed only while parsing is in progress, not twice.
     var canCancel: Bool {
         if case .parsing = self { return true }
         return false
     }
 }
 
-/// Состояние экрана импорта демки (этап I9): следит за прогрессом `DemoImporting.importDemo`
-/// и ошибками — сам импорт делает `MatchLibrary`, этот класс только отражает его на UI.
-/// Ошибки ещё и пишутся в `ErrorLog` (этап I6, диагностика в `SettingsView`). Отмена (этап N4)
-/// не ошибка: состояние возвращается в `.idle`, в журнал ничего не пишется.
+/// State of the demo import screen (stage I9): follows the progress of `DemoImporting.importDemo`
+/// and its errors; the import itself is done by `MatchLibrary`, this class only reflects it in the UI.
+/// Errors are also written to `ErrorLog` (stage I6, diagnostics in `SettingsView`). Cancelling (stage N4)
+/// is not an error: the state goes back to `.idle` and nothing is written to the log.
 @Observable
 @MainActor
 final class ImportCoordinator {
@@ -40,7 +40,7 @@ final class ImportCoordinator {
 
     func importDemo(_ url: URL, into importer: some DemoImporting) async -> MatchSummary? {
         guard !state.isBusy else { return nil }
-        // Новый токен на каждый разбор: отменённый токен отменён навсегда.
+        // A new token for every parsing: a cancelled token is cancelled forever.
         let cancellation = ParseCancellation()
         self.cancellation = cancellation
         defer { self.cancellation = nil }
@@ -48,8 +48,8 @@ final class ImportCoordinator {
         do {
             let summary = try await importer.importDemo(at: url, cancellation: cancellation) { [weak self] progress in
                 Task { @MainActor in
-                    // Запоздалый прогресс не должен ни «воскресить» закрытый экран, ни вернуть
-                    // состояние «Отмена…» обратно в «Разбор».
+                    // Late progress must neither bring a closed screen back nor turn
+                    // the "Cancelling…" state back into parsing.
                     guard let self, case .parsing = self.state else { return }
                     self.state = .parsing(progress)
                 }
@@ -67,7 +67,7 @@ final class ImportCoordinator {
         }
     }
 
-    /// Просит остановить идущий разбор. Без разбора или повторно — ничего не делает.
+    /// Asks to stop the parsing in progress. Does nothing without one or when called again.
     func cancel() {
         guard state.canCancel else { return }
         state = .cancelling

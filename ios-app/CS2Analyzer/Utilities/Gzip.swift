@@ -16,10 +16,10 @@ enum GzipError: Error, LocalizedError {
 }
 
 extension Data {
-    /// Распаковывает gzip (`match.json.gz` с сервера или локального разбора). Сжатие всегда
-    /// deflate (CM=8): заголовок и трейлер (CRC32 + ISIZE) снимаются вручную, тело
-    /// распаковывается как raw deflate через `Compression` (`COMPRESSION_ZLIB` в этом API —
-    /// это алгоритм deflate без zlib-обёртки, несмотря на название).
+    /// Unpacks gzip (`match.json.gz` from the server or from local parsing). The compression is always
+    /// deflate (CM=8): the header and the trailer (CRC32 + ISIZE) are removed by hand, the body
+    /// is unpacked as raw deflate with `Compression` (`COMPRESSION_ZLIB` in this API is
+    /// the deflate algorithm without the zlib wrapper, despite its name).
     func gunzipped() throws -> Data {
         guard count >= 18 else { throw GzipError.truncated }
         let bytes = [UInt8](self)
@@ -58,8 +58,8 @@ extension Data {
         let deflateEnd = bytes.count - 8
         guard deflateEnd > deflateStart else { throw GzipError.truncated }
 
-        // ISIZE это размер по модулю 2^32; 0 означает «неизвестно» (пустой файл или >= 4 ГБ).
-        // Такого размера не бывает в наших данных, поэтому растим буфер при недостаче.
+        // ISIZE is the size modulo 2^32; 0 means "unknown" (an empty file or >= 4 GB).
+        // Our data never has such a size, so the buffer grows when it is too small.
         var capacity = isize > 0 ? Int(isize) : Swift.max(deflateEnd - deflateStart, 1) * 4
         while true {
             var destination = [UInt8](repeating: 0, count: capacity)
@@ -74,7 +74,7 @@ extension Data {
                 }
             }
             if produced == 0, capacity < (deflateEnd - deflateStart) * 64 {
-                // Буфер не подошёл (оценка ISIZE была не той) — пробуем ещё раз побольше.
+                // The buffer did not fit (the ISIZE estimate was wrong): try again with a bigger one.
                 capacity *= 2
                 continue
             }

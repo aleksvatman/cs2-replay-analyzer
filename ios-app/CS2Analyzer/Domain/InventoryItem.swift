@@ -1,14 +1,14 @@
 import Foundation
 
-/// Тип предмета инвентаря по его названию в `MatchModel.weapons` (`AK-47`, `Smoke Grenade`;
-/// в словаре встречаются и внутренние имена игры вроде `ak47` — см. `WeaponNames`).
+/// Type of an inventory item by its name in `MatchModel.weapons` (`AK-47`, `Smoke Grenade`;
+/// the dictionary also has the game's internal names like `ak47`, see `WeaponNames`).
 enum InventoryItemKind: Equatable {
     case primary
     case pistol
     case knife
     case grenade(GrenadeKind)
     case bomb
-    /// Электрошокер и прочее, что не оружие и не граната.
+    /// The Zeus and other things that are neither a weapon nor a grenade.
     case equipment
     case unknown
 
@@ -26,8 +26,8 @@ enum InventoryItemKind: Equatable {
         "decoy grenade": .decoy, "decoy": .decoy,
     ]
 
-    /// SF Symbol предмета в панели: те же, что в ленте убийств (`WeaponNames.Icon`), но по типу
-    /// предмета — имена в инвентаре читаемые (`AK-47`), а таблица иконок знает внутренние (`ak47`).
+    /// SF Symbol of the item in the panel: the same ones as in the kill feed (`WeaponNames.Icon`), but by
+    /// item type: inventory names are readable (`AK-47`), and the icon table knows the internal ones (`ak47`).
     var symbolName: String {
         switch self {
         case .primary, .pistol: return WeaponNames.Icon.gun.rawValue

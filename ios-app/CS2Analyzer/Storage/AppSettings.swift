@@ -1,12 +1,12 @@
 import Foundation
 import Observation
 
-/// Настройки приложения (этап I6, `ipad-doc.md` разд. 11) — пока только лимит кэша; без
-/// онлайн-разбора (разд. 8a) выбора источника и серверных настроек тут нет.
+/// App settings (stage I6, `ipad-doc.md` sec. 11), only the cache limit so far; without
+/// online parsing (sec. 8a) there is no source choice and no server settings here.
 @Observable
 final class AppSettings {
-    static let defaultMaxCacheBytes = 1024 * 1_048_576 // 1 ГБ
-    /// Варианты для `Picker` в `SettingsView`; в мегабайтах.
+    static let defaultMaxCacheBytes = 1024 * 1_048_576 // 1 GB
+    /// Options for the `Picker` in `SettingsView`, in megabytes.
     static let cacheSizeOptionsMB = [256, 512, 1024, 2048, 4096]
 
     private static let maxCacheBytesKey = "maxCacheBytes"

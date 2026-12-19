@@ -12,8 +12,8 @@ final class WeaponNamesTests: XCTestCase {
         XCTAssertEqual(WeaponNames.displayName("some_future_weapon"), "some_future_weapon")
     }
 
-    /// Всё огнестрельное оружие — одна и та же иконка прицела (чтобы в ленте убийств
-    /// пистолеты не выделялись «просто кружком» на фоне остального оружия).
+    /// All firearms share one crosshair icon (so that pistols in the kill feed
+    /// do not stand out as "just a circle" among the other weapons).
     func testFirearmsShareTheSameIcon() {
         XCTAssertEqual(WeaponNames.icon("glock"), .gun)
         XCTAssertEqual(WeaponNames.icon("ak47"), .gun)

@@ -37,17 +37,17 @@ final class InventoryItemKindTests: XCTestCase {
         XCTAssertNotEqual(InventoryItemKind.bomb.symbolName, WeaponNames.Icon.unknown.rawValue)
     }
 
-    /// Реальный словарь предметов подложенного матча: ни один предмет, кроме служебного `unknown`,
-    /// не должен остаться неопознанным — иначе в панели он пропадёт или получит значок «?».
+    /// Real item dictionary of the bundled match: no item except the service `unknown` one
+    /// may stay unrecognized, or it would vanish from the panel or get a "?" icon.
     func testEveryItemOfTheSampleMatchIsRecognised() throws {
         let gzipped = try MatchModelTestsHelpers.sampleMirageGzipped()
         let match = try MatchModel.decode(from: gzipped.gunzipped())
 
         XCTAssertGreaterThan(match.weapons.count, 20)
         for name in match.weapons where name != "unknown" {
-            XCTAssertNotEqual(InventoryItemKind.kind(ofItemNamed: name), .unknown, "«\(name)» не опознан")
+            XCTAssertNotEqual(InventoryItemKind.kind(ofItemNamed: name), .unknown, "\"\(name)\" is not recognized")
         }
-        // Выборочно с известными ответами.
+        // A few with known answers.
         XCTAssertEqual(InventoryItemKind.kind(ofItemNamed: "Huntsman Knife"), .knife)
         XCTAssertEqual(InventoryItemKind.kind(ofItemNamed: "Incendiary Grenade"), .grenade(.fire))
     }

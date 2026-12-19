@@ -1,7 +1,7 @@
 import Foundation
 
-/// Коды причины конца раунда (`docs/format.md`, раздел `rounds`). Неизвестные коды
-/// показываем как есть — формат не гарантирует полноту списка.
+/// Round end reason codes (`docs/format.md`, section `rounds`). Unknown codes
+/// are shown as they are: the format does not guarantee the list is complete.
 enum RoundReason {
     static func description(_ code: Int) -> String {
         switch code {

@@ -1,10 +1,10 @@
 import Dispatch
 import Foundation
 
-/// Опрашивает резидентную память процесса в фоне, пока идёт долгая синхронная операция
-/// (замеры I10) — `residentMemoryBytes()` сама по себе даёт только точку в моменте вызова,
-/// а пиковое значение внутри `LocalParser.parse` (сам вызов блокирует поток) нужно ловить
-/// отдельным потоком.
+/// Polls the resident memory of the process in the background during a long synchronous operation
+/// (the I10 measurements): `residentMemoryBytes()` alone gives only the value at the moment of the call,
+/// and the peak inside `LocalParser.parse` (the call itself blocks the thread) has to be caught
+/// by another thread.
 final class PeakMemoryTracker {
     private var timer: DispatchSourceTimer?
     private var peakBytes: UInt64 = 0

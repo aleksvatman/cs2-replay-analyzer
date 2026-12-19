@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// Настройки (этап I6, `ipad-doc.md` разд. 11): лимит размера кэша, ручное удаление
-/// закэшированных матчей, диагностика. Без онлайн-разбора (разд. 8a) выбора источника и
-/// серверных настроек нет.
+/// Settings (stage I6, `ipad-doc.md` sec. 11): cache size limit, manual deletion of
+/// cached matches, diagnostics. Without online parsing (sec. 8a) there is no source choice and
+/// there are no server settings.
 struct SettingsView: View {
     let library: MatchLibrary
     let settings: AppSettings
@@ -54,9 +54,9 @@ struct SettingsView: View {
         }
     }
 
-    /// Матчи кэша без подложенных вручную образцов (у них нет записи в `MatchStore`, поэтому
-    /// `deleteCached` на них и так не действует, но явная фильтрация честнее, чем полагаться
-    /// на побочный эффект).
+    /// Cached matches without the bundled samples (they have no entry in `MatchStore`, so
+    /// `deleteCached` does nothing to them anyway, but an explicit filter is more honest than relying
+    /// on a side effect).
     private var cachedItems: [MatchSummary] {
         library.items.filter { $0.id != "sample-mirage" && $0.id != "sample-ancient" }
     }

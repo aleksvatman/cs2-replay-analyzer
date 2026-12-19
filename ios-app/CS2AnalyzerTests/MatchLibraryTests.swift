@@ -1,13 +1,13 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Тесты на подложенные вручную матчи (этап I2). Тест hosted (`TEST_HOST`), поэтому
-/// `Bundle.main` внутри него — это бандл приложения `CS2Analyzer`, с тем же
-/// `Resources/SampleMatches`, что видит сама `MatchLibrary`.
+/// Tests on the bundled matches (stage I2). The test is hosted (`TEST_HOST`), so
+/// `Bundle.main` inside it is the bundle of the `CS2Analyzer` app, with the same
+/// `Resources/SampleMatches` that `MatchLibrary` itself sees.
 ///
-/// Каждый тест даёт `MatchLibrary` свой временный `MatchStore` (не настоящий кэш
-/// `Application Support`) — иначе матчи, разобранные вручную при проверке на симуляторе
-/// (этап I9), попали бы в `items` и сломали бы точные проверки количества ниже.
+/// Every test gives `MatchLibrary` its own temporary `MatchStore` (not the real cache in
+/// `Application Support`): otherwise matches parsed by hand on the simulator
+/// (stage I9) would get into `items` and break the exact counts below.
 final class MatchLibraryTests: XCTestCase {
     private func makeIsolatedLibrary() -> MatchLibrary { MatchLibrary(store: makeStore()) }
 

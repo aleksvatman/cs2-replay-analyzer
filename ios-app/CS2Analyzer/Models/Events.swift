@@ -1,8 +1,8 @@
 import Foundation
 
-/// Короткие списки-кортежи одного раунда, первым всегда тик. Игрок это `Player.index`,
-/// `-1` значит «никто» (урон от мира, нет ассистента). Названия оружия в событиях — это
-/// внутренние имена игры (`ak47`), отдельные записи в `MatchModel.weapons` от инвентаря (`AK-47`).
+/// Short lists of tuples of one round, the tick always comes first. A player is `Player.index`,
+/// `-1` means "nobody" (damage from the world, no assister). Weapon names in events are the game's
+/// internal ones (`ak47`), separate `MatchModel.weapons` entries from the inventory ones (`AK-47`).
 struct RoundEvents: Codable, Equatable {
     var kills: [Kill] = []
     var damage: [Damage] = []
@@ -10,7 +10,7 @@ struct RoundEvents: Codable, Equatable {
 }
 
 /// `[tick, killer, victim, assister, weapon, flags]`.
-/// Флаги: 1 хедшот, 2 через дым, 4 через стену, 8 без прицела, 16 убийца ослеплён, 32 помощь флешкой.
+/// Flags: 1 headshot, 2 through smoke, 4 wallbang, 8 no scope, 16 the killer is blind, 32 flash assist.
 struct Kill: Codable, Equatable {
     var tick: Int
     var killer: Int
@@ -56,8 +56,8 @@ struct Kill: Codable, Equatable {
     }
 }
 
-/// `[tick, attacker, victim, weapon, healthDmg, armorDmg, victimHpAfter]`. `healthDmg` сырое
-/// значение игры, может превышать остаток здоровья жертвы.
+/// `[tick, attacker, victim, weapon, healthDmg, armorDmg, victimHpAfter]`. `healthDmg` is the raw
+/// game value, it may exceed the health the victim had left.
 struct Damage: Codable, Equatable {
     var tick: Int
     var attacker: Int

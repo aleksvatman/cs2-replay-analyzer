@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Повтор раунда (этап I4, `ipad-doc.md` разд. 7): воспроизведение по реальному времени
-/// (`ReplayClock`) с управлением скоростью, игроками, гранатами (траектория + область
-/// дыма/огня), бомбой, убийствами (линия + лента) и ослеплениями. Таймлайн — ползунок по
-/// тикам раунда с отметками событий.
+/// Round replay (stage I4, `ipad-doc.md` sec. 7): real-time playback
+/// (`ReplayClock`) with speed control, players, grenades (trajectory + smoke/fire
+/// area), the bomb, kills (line + feed) and blinds. The timeline is a slider over
+/// the round ticks with event marks.
 struct ReplayView: View {
     let match: MatchModel
     let round: Round
@@ -14,10 +14,10 @@ struct ReplayView: View {
     @State private var layers: RadarLayers
     @State private var showLayers = false
     @State private var selection = PlayerSelection()
-    /// Рисование поверх радара и карточек (план III); живёт до ухода с экрана раунда.
+    /// Drawing over the radar and the cards (plan III); lives until the round screen is left.
     @State private var board = DrawingBoard()
     @State private var isDrawing = false
-    /// Номера игроков 1-5 в своей команде в этом раунде (для подписей на радаре и панелей).
+    /// Player numbers 1-5 in their team in this round (for the radar labels and the panels).
     private let slots: [Int: Int]
 
     private static let layersStore = RadarLayersStore.shared
@@ -42,12 +42,12 @@ struct ReplayView: View {
         Group {
             if let calibration {
                 if let image = Self.loadImage(calibration) {
-                    // Радар и управление занимают весь доступный экран; лента убийств —
-                    // поверх радара (верхний правый угол), легенда — не здесь, а в боковой
-                    // панели (`inspector`), скрытой по умолчанию.
+                    // The radar and the controls take the whole available screen; the kill feed is
+                    // over the radar (top right corner), the legend is not here but in the side
+                    // panel (`inspector`), hidden by default.
                     GeometryReader { geometry in
-                        // Широкий экран: панели команд по бокам радара, как в трансляции;
-                        // узкий (портрет): панели полосами над радаром и под ним.
+                        // Wide screen: team panels on both sides of the radar, as in a broadcast;
+                        // narrow (portrait): panels as strips above and below the radar.
                         let wide = Self.isWide(geometry.size)
                         let panels = TeamPanelBuilder.panels(match: match, round: round, tick: clock.tick)
                             .compactMap { panel -> (TeamPanel, Double)? in
@@ -104,7 +104,7 @@ struct ReplayView: View {
             }
         }
         .padding()
-        // Заголовок экрана не нужен: освобождаем место под радар. Название раунда видно в кнопке «назад».
+        // The screen needs no title: the space goes to the radar. The round name is visible in the back button.
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -155,8 +155,8 @@ struct ReplayView: View {
                 .padding()
         }
         .onDisappear {
-            // Ушли с экрана радара (назад к статистике и дальше): остановить и сбросить повтор;
-            // к следующему открытию он начнётся с начала раунда.
+            // The radar screen was left (back to the statistics and further): stop and reset the replay;
+            // next time it starts from the beginning of the round.
             clock.reset()
             lastTickDate = nil
             board.reset()
@@ -177,12 +177,12 @@ struct ReplayView: View {
         size.width > size.height * 1.25
     }
 
-    /// Радар с лентой убийств поверх и управление под ним.
+    /// The radar with the kill feed over it and the controls below.
     private func radarWithControls(calibration: RadarCalibration, image: UIImage) -> some View {
         VStack(spacing: 12) {
-            // Лента убийств прижата к правому краю всей области радара (в портрете — к краю экрана,
-            // как карточки, в ландшафте — к краю карточек справа), а не к краю квадрата самого радара:
-            // радар по центру, поэтому у квадрата по бокам остаётся пустое место.
+            // The kill feed sticks to the right edge of the whole radar area (the screen edge in portrait,
+            // like the cards; the edge of the right cards in landscape) and not to the edge of the radar square:
+            // the radar is centred, so there is free space on both sides of the square.
             ZStack(alignment: .topTrailing) {
                 radar(calibration: calibration, image: image)
                     .frame(maxWidth: .infinity)
@@ -192,7 +192,7 @@ struct ReplayView: View {
                         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
-            // Игровой таймер в левом углу, зеркально ленте убийств.
+            // The game timer is in the left corner, mirroring the kill feed.
             .overlay(alignment: .topLeading) { timerBadge }
             .frame(maxHeight: .infinity)
             controls
@@ -200,7 +200,7 @@ struct ReplayView: View {
         }
     }
 
-    // MARK: - Радар и Canvas
+    // MARK: - Radar and Canvas
 
     @ViewBuilder
     private func radar(calibration: RadarCalibration, image: UIImage) -> some View {
@@ -222,7 +222,7 @@ struct ReplayView: View {
         .aspectRatio(1, contentMode: .fit)
     }
 
-    /// Canvas непрозрачен для VoiceOver — описываем текущее состояние словами вместо точек.
+    /// A Canvas is opaque to VoiceOver, so the current state is described in words instead of dots.
     private var radarAccessibilityLabel: String {
         var aliveT = 0, aliveCT = 0
         for player in match.players {
@@ -252,9 +252,9 @@ struct ReplayView: View {
         drawRecentKills(context: context, tick: tick, pixel: pixel)
     }
 
-    /// Снимки идут раз в 4 тика (`ipad-doc.md` разд. 7, 16 кадров в секунду); на глаз это
-    /// заметно дёргается даже на 1x, поэтому позиции и углы (`PlayerTrack`, `Bomb.trackX/Y/Z`)
-    /// интерполируются между соседними снимками по доле тика между ними.
+    /// Snapshots come every 4 ticks (`ipad-doc.md` sec. 7, 16 frames a second); to the eye this
+    /// is noticeably jerky even at 1x, so positions and angles (`PlayerTrack`, `Bomb.trackX/Y/Z`)
+    /// are interpolated between neighbouring snapshots by the fraction of the tick between them.
     private struct SnapshotInterpolation {
         let index0: Int
         let index1: Int
@@ -278,7 +278,7 @@ struct ReplayView: View {
             )
         }
 
-        /// Угол через 360° по кратчайшему пути (десятые градуса на входе).
+        /// Angle across 360° by the shortest way (the input is in tenths of a degree).
         func angleRadians(_ values: [Int]) -> Double? {
             guard values.indices.contains(index0) else { return nil }
             let i1 = min(index1, values.count - 1)
@@ -302,15 +302,15 @@ struct ReplayView: View {
         for player in match.players {
             guard let team = round.teams[player.index],
                   let layerOpacity = layers.playerOpacity(team: team) else { continue }
-            // Команда вне фильтра слоёв и невыбранный игрок приглушаются одинаково (берём меньшее).
+            // A team outside the layer filter and an unselected player are dimmed the same way (the smaller value wins).
             let teamOpacity = min(layerOpacity, selection.opacity(forPlayer: player.index))
             let track = round.tracks[player.index]
             guard let gamePoint = interpolation.point(x: track.x, y: track.y),
                   track.hp.indices.contains(hpIndex) else { continue }
 
             let point = pixel(Int(gamePoint.x.rounded()), Int(gamePoint.y.rounded()))
-            // Последнее убийство раунда приходит на тик `round_end` и в `hp` не видно —
-            // смерть определяем и по `events.kills`, а не только по `hp == 0`.
+            // The last kill of a round comes at the `round_end` tick and is not visible in `hp`,
+            // so death is determined by `events.kills` as well, not only by `hp == 0`.
             let alive = RoundSnapshot.isAlive(playerIndex: player.index, atTick: tick, in: round)
             let blinded = isBlinded(playerIndex: player.index, tick: tick)
             let color: Color = team == .t ? .orange : .blue
@@ -320,7 +320,7 @@ struct ReplayView: View {
                 x: point.x - dotRadius, y: point.y - dotRadius,
                 width: dotRadius * 2, height: dotRadius * 2
             )
-            // Мёртвый приглушён; команда вне фильтра слоёв — почти прозрачна, но видна.
+            // A dead player is dimmed; a team outside the layer filter is almost transparent but visible.
             context.opacity = teamOpacity * (alive ? 1 : 0.35)
             context.fill(Path(ellipseIn: dotRect), with: .color(color))
             context.stroke(Path(ellipseIn: dotRect), with: .color(blinded ? .yellow : .white), lineWidth: blinded ? 3 : 1)
@@ -337,7 +337,7 @@ struct ReplayView: View {
                 context.stroke(line, with: .color(color), lineWidth: 2)
             }
 
-            // Номер игрока (1-5 в своей команде) — прямо в кружке, независимо от слоя подписей.
+            // The player number (1-5 in the team) is right in the circle, whatever the labels layer is.
             if let slot = slots[player.index] {
                 context.draw(
                     Text("\(slot)").font(.system(size: 11, weight: .bold)).foregroundColor(.white),
@@ -355,7 +355,7 @@ struct ReplayView: View {
         }
     }
 
-    /// Плашка с ником над точкой игрока (номер рисуется в самой точке).
+    /// Plate with the name above the player's dot (the number is drawn in the dot itself).
     private func drawLabel(
         context: GraphicsContext, text: String, at point: CGPoint, color: Color, opacity: Double, dotRadius: CGFloat
     ) {
@@ -371,14 +371,14 @@ struct ReplayView: View {
         context.draw(resolved, at: CGPoint(x: plate.midX, y: plate.midY), anchor: .center)
     }
 
-    /// Гранаты: сама граната в текущей точке полёта и, у дыма/огня, область эффекта (без линии траектории).
+    /// Grenades: the grenade at its current point of flight and, for smoke/fire, the effect area (no trajectory line).
     private func drawGrenades(context: GraphicsContext, tick: Int, pixel: (Int, Int) -> CGPoint) {
         var context = context
         for grenade in round.grenades {
             guard let teamOpacity = layers.grenadeOpacity(throwerTeam: team(of: grenade.thrower)) else { continue }
             context.opacity = teamOpacity
-            // Область эффекта (дым/огонь): рисуется, пока активна, независимо от того,
-            // долетел ли снаряд (сам снаряд уже закончил полёт к этому моменту).
+            // Effect area (smoke/fire): drawn while it is active, whether or not
+            // the projectile has landed (its flight is over by this moment).
             if let area = grenade.area, tick >= area.startTick, tick <= (area.endTick ?? round.endTick) {
                 let center = pixel(area.x, area.y)
                 let radius: CGFloat = grenade.type == .smoke ? 36 : 22
@@ -391,7 +391,7 @@ struct ReplayView: View {
 
             guard tick >= grenade.throwTick, tick <= grenade.endTick, !grenade.ticks.isEmpty else { continue }
 
-            // Только сама граната (без линии траектории): последняя точка не позже текущего тика.
+            // Only the grenade itself (no trajectory line): the last point not later than the current tick.
             guard let last = grenade.ticks.lastIndex(where: { $0 <= tick }) else { continue }
             let lastPoint: CGPoint? = pixel(grenade.x[last], grenade.y[last])
             if let lastPoint {
@@ -402,8 +402,8 @@ struct ReplayView: View {
         }
     }
 
-    /// Бомба: до установки следует позицию несущего игрока по `trackX/Y/Z` (шаг снимков
-    /// раунда), после установки — неподвижна в точке `bomb.x/y`.
+    /// The bomb: before the plant it follows the carrier's position in `trackX/Y/Z` (the step of the round
+    /// snapshots), after the plant it stays at `bomb.x/y`.
     private func drawBomb(
         context: GraphicsContext, tick: Int, interpolation: SnapshotInterpolation, pixel: (Int, Int) -> CGPoint
     ) {
@@ -424,8 +424,8 @@ struct ReplayView: View {
         context.stroke(Path(rect), with: .color(.white), lineWidth: 1)
     }
 
-    /// Недавние убийства (последние ~2 секунды игрового времени): линия убийца-жертва по их
-    /// позиции на тик убийства.
+    /// Recent kills (the last ~2 seconds of game time): a killer-victim line between their
+    /// positions at the kill tick.
     private func drawRecentKills(context: GraphicsContext, tick: Int, pixel: (Int, Int) -> CGPoint) {
         var context = context
         let fadeWindow = max(match.tickRate * 2, 1)
@@ -455,7 +455,7 @@ struct ReplayView: View {
         return pixel(track.x[index], track.y[index])
     }
 
-    /// Сторона игрока в этом раунде; `nil` для мира (`-1`) и игроков без данных.
+    /// Side of the player in this round; `nil` for the world (`-1`) and players without data.
     private func team(of playerIndex: Int) -> Team? {
         round.teams.indices.contains(playerIndex) ? round.teams[playerIndex] : nil
     }
@@ -468,7 +468,7 @@ struct ReplayView: View {
         }
     }
 
-    // MARK: - Управление и таймлайн
+    // MARK: - Controls and timeline
 
     private var controls: some View {
         VStack(spacing: 8) {
@@ -507,7 +507,7 @@ struct ReplayView: View {
             }
             .frame(height: 10)
             .offset(y: -14)
-            // Декоративные отметки поверх слайдера — сам слайдер даёт VoiceOver позицию.
+            // Decorative marks over the slider; the slider itself gives VoiceOver the position.
             .accessibilityHidden(true)
 
             Slider(
@@ -539,9 +539,9 @@ struct ReplayView: View {
         return marks
     }
 
-    // MARK: - Игровой таймер
+    // MARK: - Game timer
 
-    /// Внутриигровой таймер (заморозка, раунд, бомба); без данных (старый матч) не показывается.
+    /// In-game timer (freeze time, round, bomb); not shown without the data (an old match).
     @ViewBuilder
     private var timerBadge: some View {
         if let reading = GameClock.reading(round: round, tick: clock.tick) {
@@ -570,10 +570,10 @@ struct ReplayView: View {
         }
     }
 
-    // MARK: - Лента убийств
+    // MARK: - Kill feed
 
-    /// Поверх радара (верхний правый угол, `ZStack` в `body`) — не занимает отдельного
-    /// места в раскладке.
+    /// Over the radar (top right corner, `ZStack` in `body`), takes no separate
+    /// space in the layout.
     private var killFeed: some View {
         let recent = round.events.kills
             .filter { $0.tick <= clock.tick }
@@ -612,8 +612,8 @@ struct ReplayView: View {
         return "\(playerName(kill.killer)) killed \(playerName(kill.victim)) with \(weapon)\(headshot)"
     }
 
-    /// Цвет команды игрока в этом раунде (как у точки на радаре); `nil` (мир, нет данных
-    /// о стороне) оставляет цвет по умолчанию.
+    /// Colour of the player's team in this round (as the dot on the radar); `nil` (the world, no data
+    /// about the side) leaves the default colour.
     private func teamColor(for playerIndex: Int) -> Color {
         guard round.teams.indices.contains(playerIndex), let team = round.teams[playerIndex] else {
             return .primary
@@ -621,7 +621,7 @@ struct ReplayView: View {
         return team == .t ? .orange : .blue
     }
 
-    // MARK: - Легенда
+    // MARK: - Legend
 
     private struct LegendRow: Identifiable {
         let id = UUID()
@@ -733,8 +733,8 @@ struct ReplayView: View {
 }
 
 private extension Kill {
-    /// `weapon` в событиях это индекс в `MatchModel.weapons`, значение там — внутреннее
-    /// имя игры (`ak47`), подходящее для `WeaponNames`.
+    /// `weapon` in events is an index in `MatchModel.weapons`, the value there is the game's
+    /// internal name (`ak47`), suitable for `WeaponNames`.
     func weapon(in match: MatchModel) -> String {
         match.weapons.indices.contains(weapon) ? match.weapons[weapon] : ""
     }

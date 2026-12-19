@@ -1,7 +1,7 @@
 import Foundation
 
-/// Сохранение `RadarLayers` в `UserDefaults` (этап N7): состояние слоёв общее для всех раундов и
-/// переживает перезапуск. Повреждённое значение не падает, а даёт настройки по умолчанию.
+/// Stores `RadarLayers` in `UserDefaults` (stage N7): the layer state is shared by all the rounds and
+/// survives a restart. A corrupted value does not crash, it gives the default settings.
 final class RadarLayersStore {
     static let shared = RadarLayersStore()
     static let key = "radarLayers.v1"

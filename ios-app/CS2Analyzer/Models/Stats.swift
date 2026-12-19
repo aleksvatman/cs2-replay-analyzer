@@ -1,33 +1,33 @@
 import Foundation
 
-/// Статистика по игрокам за матч (этап 7a парсера).
+/// Player statistics for the match (parser stage 7a).
 struct Stats: Codable, Equatable {
     var perPlayer: [PlayerStats] = []
 }
 
-/// Итоги игрока `player` (индекс = `Player.index`) за матч. Не зависит от названий оружия.
+/// Match totals of `player` (index = `Player.index`). They do not depend on weapon names.
 struct PlayerStats: Codable, Equatable {
     var player: Int
-    /// Раунды, где у игрока была сторона (ушедший игрок не считает раунды после ухода).
+    /// Rounds where the player had a side (someone who left does not count the rounds after that).
     var rounds: Int
     var kills: Int
     var deaths: Int
     var assists: Int
-    /// Убийства своих — отдельно, не входят в `kills`.
+    /// Team kills, kept apart and not included in `kills`.
     var teamKills: Int
-    /// Урон врагам: по своим, себе и от мира не считается, режется по остатку здоровья жертвы.
+    /// Damage to enemies: teammates, self and world do not count, capped by the victim's remaining health.
     var damage: Int
     var headshots: Int
-    /// Доля убийств в голову, процент с одним знаком (0 без убийств).
+    /// Share of headshot kills, per cent with one decimal (0 without kills).
     var hsPercent: Double
-    /// `damage / rounds`, один знак.
+    /// `damage / rounds`, one decimal.
     var adr: Double
-    /// Доля раундов с Kill, Assist, Survival или Trade, один знак.
+    /// Share of rounds with a Kill, Assist, Survival or Trade, one decimal.
     var kastPercent: Double
-    /// Помощь флешкой: убийства с флагом `Kill.flashAssist`, только по врагам.
+    /// Flash assists: kills with the `Kill.flashAssist` flag, enemies only.
     var flashAssists: Int
-    /// Сколько раз игрок ослепил врагов (свои и себя не считаются).
+    /// How many times the player blinded enemies (teammates and self do not count).
     var enemiesBlinded: Int
-    /// Суммарное время ослепления врагов, миллисекунды.
+    /// Total time enemies were blind, milliseconds.
     var enemyBlindMs: UInt64
 }

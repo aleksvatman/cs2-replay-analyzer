@@ -1,12 +1,12 @@
 import Foundation
 
-/// Строка списка матчей (этап I2): то немногое, что нужно показать до открытия матча
-/// целиком. Источник данных (сервер/локальный разбор, этапы I5-I9) пока не подключён —
-/// список собирается из матчей, подложенных вручную в `Resources/SampleMatches`.
+/// A row of the match list (stage I2): the little that has to be shown before the whole match
+/// is opened. Bundled matches (`Resources/SampleMatches`) and matches parsed on the device
+/// (`MatchStore`) both give it.
 struct MatchSummary: Identifiable, Equatable {
     var id: String
     var map: String
-    /// Итоговый счёт по картам раундов (не по "хавтаймам"): раунды, выигранные T и CT.
+    /// Final score by round winners (not by halves): rounds won by T and by CT.
     var scoreT: Int
     var scoreCT: Int
     var roundsCount: Int
@@ -14,9 +14,9 @@ struct MatchSummary: Identifiable, Equatable {
 }
 
 extension MatchModel {
-    /// Итоговый счёт матча: сколько раундов выиграла каждая сторона (`winner == nil`
-    /// у раунда без подсчитанного исхода в счёт не идёт — так в формате не бывает,
-    /// но парсер это не гарантирует отдельным инвариантом).
+    /// Final score of the match: how many rounds each side won (a round with `winner == nil`,
+    /// that is without a known outcome, does not count; the format does not have such rounds,
+    /// but the parser does not guarantee it as a separate invariant).
     var score: (t: Int, ct: Int) {
         rounds.reduce(into: (t: 0, ct: 0)) { score, round in
             switch round.winner {
@@ -27,8 +27,8 @@ extension MatchModel {
         }
     }
 
-    /// Имя игрока по индексу (`Player.index`); `nil` для индекса "никто" (`-1`) и
-    /// индексов, которых почему-то нет в `players` (не должно случаться по формату).
+    /// Player name by index (`Player.index`); `nil` for the "nobody" index (`-1`) and for
+    /// indices missing from `players` (the format should not allow it).
     func playerName(_ index: Int) -> String? {
         players.first { $0.index == index }?.name
     }

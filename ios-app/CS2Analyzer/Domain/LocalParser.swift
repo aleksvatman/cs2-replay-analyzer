@@ -1,7 +1,7 @@
 import Foundation
 import IosBridge
 
-/// Стадии разбора, как в `parser_core::Stage`/`Cs2Stage` (`ios-bridge/src/lib.rs`).
+/// Parsing stages, as in `parser_core::Stage`/`Cs2Stage` (`ios-bridge/src/lib.rs`).
 enum ParseStage: UInt32, Equatable {
     case events = 0
     case players = 1
@@ -20,7 +20,7 @@ enum LocalParserError: Error, LocalizedError {
     case io(String)
     case parseFailed(String)
     case internalError(String)
-    /// Разбор остановлен пользователем (`ParseCancellation`); не ошибка демки.
+    /// The user stopped the parsing (`ParseCancellation`); not an error of the demo.
     case cancelled
 
     var errorDescription: String? {
@@ -34,16 +34,16 @@ enum LocalParserError: Error, LocalizedError {
     }
 }
 
-/// Тонкая обёртка над C-интерфейсом `ios-bridge` (этап I8, `ios-bridge/src/lib.rs`).
+/// Thin wrapper over the `ios-bridge` C interface (stage I8, `ios-bridge/src/lib.rs`).
 ///
-/// `parse` синхронный и тяжёлый по CPU — как и `parser-core` сам по себе, поток выбирает
-/// вызывающая сторона (`Task.detached(priority: .userInitiated)`, не главный поток).
-/// Отмена (этап N4): `ParseCancellation.cancel()` с любого потока останавливает разбор в пределах
-/// кадра демки, `parse` бросает `LocalParserError.cancelled`, выходной файл не создаётся, память
-/// освобождается сразу (`ipad-doc.md` разд. 10).
+/// `parse` is synchronous and CPU-heavy; as with `parser-core` itself, the caller chooses
+/// the thread (`Task.detached(priority: .userInitiated)`, not the main thread).
+/// Cancelling (stage N4): `ParseCancellation.cancel()` from any thread stops the parsing within
+/// one demo frame, `parse` throws `LocalParserError.cancelled`, no output file is created, the memory
+/// is freed at once (`ipad-doc.md` sec. 10).
 enum LocalParser {
-    /// Разбирает демку по пути `demoPath` и пишет gzip-сжатый JSON в `outPath` (как
-    /// описано в `docs/format.md`), перезаписывая файл, если он уже есть.
+    /// Parses the demo at `demoPath` and writes gzip-compressed JSON to `outPath` (as
+    /// described in `docs/format.md`), overwriting the file if it exists.
     static func parse(
         demoPath: String,
         outPath: String,
@@ -59,7 +59,7 @@ enum LocalParser {
         let userData = Unmanaged.passRetained(box).toOpaque()
         defer { Unmanaged<ProgressBox>.fromOpaque(userData).release() }
 
-        // Токен должен пережить вызов моста (требование C-интерфейса).
+        // The token must outlive the bridge call (a requirement of the C interface).
         let status = withExtendedLifetime(cancellation) {
             demoPath.withCString { demoC in
             outPath.withCString { outC in
@@ -95,8 +95,8 @@ enum LocalParser {
         return String(cString: pointer)
     }
 
-    /// Версия крейта `ios-bridge` (`Cargo.toml`), для экрана диагностики (этап I6). Строка
-    /// статическая ('static в Rust) — в отличие от `cs2_last_error`, её не нужно освобождать.
+    /// Version of the `ios-bridge` crate (`Cargo.toml`), for the diagnostics screen (stage I6). The string
+    /// is static ('static in Rust): unlike `cs2_last_error`, it does not have to be freed.
     static var bridgeVersion: String {
         String(cString: cs2_bridge_version())
     }

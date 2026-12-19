@@ -1,10 +1,10 @@
 import CoreGraphics
 import Foundation
 
-/// Рисование поверх повтору (план III, `drawing-plan.md`): чистая логика без экрана.
-/// Рисунок живёт только пока открыт экран раунда и на диск не пишется.
+/// Drawing over the replay (plan III, `drawing-plan.md`): pure logic without a screen.
+/// The drawing lives only while the round screen is open and is not written to disk.
 
-/// Цвета палитры; в `Color` переводит слой интерфейса.
+/// Palette colours; the interface layer turns them into `Color`.
 enum DrawingColor: String, CaseIterable, Identifiable {
     case red, orange, yellow, green, cyan, purple, white, black
 
@@ -18,9 +18,9 @@ enum DrawingTool: String, CaseIterable, Identifiable {
 }
 
 enum EraserMode: String, CaseIterable, Identifiable {
-    /// Стирает только то, по чему провели.
+    /// Erases only what the finger went over.
     case partial
-    /// Касание убирает штрих или фигуру целиком.
+    /// A touch removes the whole stroke or shape.
     case object
 
     var id: String { rawValue }
@@ -32,32 +32,32 @@ struct DrawingStyle: Equatable {
 
     var color: DrawingColor = .red
     var opacity: Double = 1
-    /// Толщина в точках экрана на момент рисования.
+    /// Width in screen points at the moment of drawing.
     var width: Double = 4
 }
 
-/// Область экрана, к которой привязан рисунок.
+/// Screen region the drawing is attached to.
 enum DrawingRegion: Hashable {
     case radar, ctPanel, tPanel
 }
 
-/// Привязка элемента: область, где он начат. Карточки в широкой и узкой раскладке стоят
-/// по-разному, поэтому рисунок на них действителен только в своей раскладке; радар один и тот же.
+/// Anchor of an element: the region where it was started. The cards stand differently in the wide and
+/// narrow layouts, so a drawing on them is valid only in its own layout; the radar is the same in both.
 struct DrawingAnchor: Equatable {
     let region: DrawingRegion
     let isWide: Bool
 }
 
-/// Рамки областей на экране сейчас. Координаты элементов хранятся в долях ширины области,
-/// поэтому рисунок на карте остаётся на месте при повороте и открытии легенды.
+/// Frames of the regions on the screen now. Element coordinates are stored as fractions of the region
+/// width, so a drawing on the map stays in place when the screen rotates or the legend opens.
 struct DrawingLayout: Equatable {
     var isWide: Bool
     var frames: [DrawingRegion: CGRect]
-    /// Полоса управления: на ней не рисуем, она остаётся рабочей.
+    /// Controls strip: no drawing over it, it keeps working.
     var controls: CGRect?
 
-    /// Где начат штрих: панель под пальцем, иначе радар (в том числе промежутки вокруг него).
-    /// `nil`, если рисовать здесь нельзя.
+    /// Where a stroke starts: the panel under the finger, otherwise the radar (including the gaps around it).
+    /// `nil` if drawing is not allowed here.
     func anchor(at point: CGPoint) -> DrawingAnchor? {
         if let controls, controls.contains(point) { return nil }
         let panel = [DrawingRegion.ctPanel, .tPanel].first { frames[$0]?.contains(point) == true }
@@ -65,7 +65,7 @@ struct DrawingLayout: Equatable {
         return frame(for: anchor) == nil ? nil : anchor
     }
 
-    /// Рамка области; `nil`, если она скрыта или рисунок сделан в другой раскладке.
+    /// Frame of the region; `nil` if it is hidden or the drawing was made in the other layout.
     func frame(for anchor: DrawingAnchor) -> CGRect? {
         guard anchor.region == .radar || anchor.isWide == isWide,
               let frame = frames[anchor.region], frame.width > 0 else { return nil }
@@ -74,20 +74,20 @@ struct DrawingLayout: Equatable {
 }
 
 enum DrawingShape {
-    /// Вольная линия через все точки.
+    /// A free line through all the points.
     case path
-    /// Фигуры заданы двумя точками: концы отрезка или противоположные углы квадрата
-    /// (у круга — квадрата, в который он вписан).
+    /// Shapes are given by two points: the ends of a line or the opposite corners of a square
+    /// (for a circle, of the square around it).
     case line, square, circle
 }
 
-/// След ластика на одном элементе, в тех же долях ширины области.
+/// Trace of the eraser on one element, in the same fractions of the region width.
 struct DrawingErasure: Equatable {
     let width: CGFloat
     fileprivate(set) var points: [CGPoint]
 }
 
-/// Штрих или фигура: точки и толщина в долях ширины области привязки.
+/// A stroke or a shape: points and width as fractions of the anchor region width.
 struct DrawingElement: Equatable {
     let anchor: DrawingAnchor
     let color: DrawingColor
@@ -97,20 +97,20 @@ struct DrawingElement: Equatable {
     fileprivate(set) var points: [CGPoint]
     fileprivate(set) var erasures: [DrawingErasure] = []
 
-    /// Точки и толщина на экране; `nil`, если элемент сейчас не виден.
+    /// Points and width on the screen; `nil` if the element is not visible now.
     func resolved(in layout: DrawingLayout) -> (points: [CGPoint], width: CGFloat)? {
         guard let frame = layout.frame(for: anchor) else { return nil }
         return (points.map { Self.screen($0, in: frame) }, width * frame.width)
     }
 
-    /// Следы ластика на экране.
+    /// Eraser traces on the screen.
     func resolvedErasures(in layout: DrawingLayout) -> [(points: [CGPoint], width: CGFloat)] {
         guard let frame = layout.frame(for: anchor) else { return [] }
         return erasures.map { ($0.points.map { Self.screen($0, in: frame) }, $0.width * frame.width) }
     }
 
-    /// Задевает ли отрезок ластика `from`-`to` диаметром `diameter` то, что ещё видно.
-    /// Уже стёртые участки не считаются.
+    /// Whether the eraser segment `from`-`to` of diameter `diameter` touches anything still visible.
+    /// Parts already erased do not count.
     func isTouched(from: CGPoint, to: CGPoint, diameter: CGFloat, in layout: DrawingLayout) -> Bool {
         guard let ink = ink(in: layout) else { return false }
         let reach = diameter / 2 + ink.width / 2
@@ -125,7 +125,7 @@ struct DrawingElement: Equatable {
         }
     }
 
-    /// Осталось ли от элемента хоть что-нибудь видимое.
+    /// Whether anything visible is left of the element.
     func hasVisibleInk(in layout: DrawingLayout) -> Bool {
         ink(in: layout)?.contains { _ in true } near: { _, _ in true } ?? true
     }
@@ -138,7 +138,7 @@ struct DrawingElement: Equatable {
         )
     }
 
-    /// Добавить отрезок следа; продолжает последний след, если тот кончается в начале отрезка.
+    /// Add a trace segment; continues the last trace if it ends where the segment starts.
     fileprivate mutating func erase(from: CGPoint, to: CGPoint, diameter: CGFloat, continuing: Bool, in layout: DrawingLayout) {
         guard let frame = layout.frame(for: anchor) else { return }
         let start = Self.unit(from, in: frame), end = Self.unit(to, in: frame)
@@ -159,7 +159,7 @@ struct DrawingElement: Equatable {
 }
 
 enum DrawingGeometry {
-    /// Второй угол квадрата с равными сторонами: сторона по большему смещению, в сторону пальца.
+    /// Second corner of a square with equal sides: the side is the larger offset, towards the finger.
     static func squareCorner(from start: CGPoint, to point: CGPoint) -> CGPoint {
         let dx = point.x - start.x, dy = point.y - start.y
         let side = max(abs(dx), abs(dy))
@@ -171,7 +171,7 @@ enum DrawingGeometry {
         return CGRect(x: min(a.x, b.x), y: min(a.y, b.y), width: abs(a.x - b.x), height: abs(a.y - b.y))
     }
 
-    /// Осевая линия элемента как ломаная (для ластика).
+    /// Axis line of the element as a polyline (for the eraser).
     static func outline(_ shape: DrawingShape, _ points: [CGPoint]) -> [CGPoint] {
         guard points.count > 1 else { return points }
         let r = rect(points)
@@ -191,7 +191,7 @@ enum DrawingGeometry {
         }
     }
 
-    /// Расстояние от точки до отрезка.
+    /// Distance from a point to a segment.
     static func distance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
         let dx = b.x - a.x, dy = b.y - a.y
         let lengthSquared = dx * dx + dy * dy
@@ -200,7 +200,7 @@ enum DrawingGeometry {
     }
 }
 
-/// Закрашенная площадь элемента на экране за вычетом стёртого, перебирается точками с шагом до 2.
+/// The painted area of the element on the screen minus what is erased, sampled with a step of up to 2 points.
 private struct DrawingInk {
     static let step: CGFloat = 2
 
@@ -208,13 +208,13 @@ private struct DrawingInk {
     let width: CGFloat
     let erasures: [(points: [CGPoint], width: CGFloat)]
 
-    /// Есть ли видимая точка, для которой верно `test`; отрезки, где `near` ложно, пропускаются.
+    /// Whether there is a visible point where `test` is true; segments where `near` is false are skipped.
     func contains(_ test: (CGPoint) -> Bool, near: (CGPoint, CGPoint) -> Bool) -> Bool {
         guard let first = outline.first else { return false }
         let segments = outline.count == 1 ? [(first, first)] : Array(zip(outline, outline.dropFirst()))
         for (a, b) in segments where near(a, b) {
             let length = hypot(b.x - a.x, b.y - a.y)
-            // Вдоль отрезка с запасом на полукруглые концы, поперёк — на всю толщину.
+            // Along the segment with a margin for the round caps, across it for the whole width.
             let direction = length == 0 ? CGPoint(x: 1, y: 0) : CGPoint(x: (b.x - a.x) / length, y: (b.y - a.y) / length)
             for along in Self.samples(from: -width / 2, to: length + width / 2) {
                 for across in Self.samples(from: -width / 2, to: width / 2) {
@@ -242,7 +242,7 @@ private struct DrawingInk {
     }
 
     private static func samples(from: CGFloat, to: CGFloat) -> [CGFloat] {
-        // Чётное число шагов: середина (осевая линия) всегда среди точек.
+        // An even number of steps: the middle (the axis line) is always among the points.
         let steps = max(2, 2 * Int(((to - from) / (2 * step)).rounded(.up)))
         return (0...steps).map { from + (to - from) * CGFloat($0) / CGFloat(steps) }
     }
@@ -250,24 +250,24 @@ private struct DrawingInk {
 
 @Observable
 final class DrawingBoard {
-    /// Точки ближе этого расстояния (в точках экрана) к предыдущей не сохраняются.
+    /// Points closer than this (in screen points) to the previous one are not stored.
     static let minPointDistance: CGFloat = 1.5
     static let eraserWidthRange: ClosedRange<Double> = 8...80
 
     var tool = DrawingTool.pen
     var eraserMode = EraserMode.partial
-    /// Диаметр ластика в точках экрана; от толщины линии не зависит.
+    /// Eraser diameter in screen points; does not depend on the line width.
     var eraserWidth: Double = 20
     var style = DrawingStyle()
     private(set) var elements: [DrawingElement] = []
-    /// Незавершённый штрих (палец на экране).
+    /// Unfinished stroke (the finger is on the screen).
     private(set) var current: DrawingElement?
-    /// Ластик под пальцем, в точках экрана (для курсора).
+    /// Eraser under the finger, in screen points (for the cursor).
     private(set) var eraserPosition: CGPoint?
     private var beforeErasing: [DrawingElement] = []
-    /// Элементы, у которых след текущего движения ещё можно продолжить.
+    /// Elements whose trace of the current movement can still be continued.
     private var erasing: Set<Int> = []
-    /// Состояния до каждого шага, последнее — в конце.
+    /// States before every step, the latest at the end.
     private var history: [[DrawingElement]] = []
 
     var isEmpty: Bool { elements.isEmpty }
@@ -308,7 +308,7 @@ final class DrawingBoard {
         guard let stroke = current, let first = stroke.points.first, let last = stroke.points.last,
               let frame = layout.frame(for: stroke.anchor) else { return }
         let next = DrawingElement.unit(point, in: frame)
-        // Вольная линия копит точки, фигура тянется от первой точки к пальцу.
+        // A free line collects points, a shape stretches from the first point to the finger.
         let origin = stroke.shape == .path ? last : first
         let isFar = hypot(next.x - origin.x, next.y - origin.y) * frame.width >= Self.minPointDistance
         switch stroke.shape {
@@ -321,8 +321,8 @@ final class DrawingBoard {
         }
     }
 
-    /// Палец поднят: штрих (в том числе точка пера от касания без движения) становится шагом.
-    /// Фигура без размера и движение ластика мимо рисунка шагом не становятся.
+    /// The finger is lifted: the stroke (including a pen dot from a touch without movement) becomes a step.
+    /// A shape without a size and an eraser movement past the drawing do not become steps.
     func end() {
         if eraserPosition != nil {
             eraserPosition = nil
@@ -337,7 +337,7 @@ final class DrawingBoard {
         commit(elements + [current])
     }
 
-    /// Жест прерван системой: начатую линию сохраняем, одиночное касание отбрасываем.
+    /// The system interrupted the gesture: a started line is kept, a single touch is dropped.
     func interrupt() {
         if eraserPosition != nil || (current?.points.count ?? 0) > 1 {
             end()
@@ -346,7 +346,7 @@ final class DrawingBoard {
         }
     }
 
-    /// Убрать всё; это один шаг, его можно отменить.
+    /// Remove everything; this is one step and it can be undone.
     func clear() {
         guard canClear else { return }
         commit([])
@@ -357,7 +357,7 @@ final class DrawingBoard {
         elements = previous
     }
 
-    /// Уход с экрана раунда: ни рисунка, ни шагов.
+    /// Leaving the round screen: neither the drawing nor the steps stay.
     func reset() {
         current = nil
         eraserPosition = nil
@@ -384,7 +384,7 @@ final class DrawingBoard {
                     from: from, to: to, diameter: diameter, continuing: erasing.contains(index), in: layout
                 )
             }
-            // Стёртое до конца убираем, чтобы пустой экран считался пустым.
+            // What is erased completely is removed, so that an empty screen counts as empty.
             let gone = Set(touched.filter { !elements[$0].hasVisibleInk(in: layout) })
             erasing = Set(touched.filter { !gone.contains($0) }.map { index in
                 index - gone.filter { $0 < index }.count

@@ -1,9 +1,9 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Подмена `MatchLibrary` для `ImportCoordinator` (этап N4): время управляется тестом, моста и
-/// демки нет — состояния координатора проверяются изолированно. `importDemo` зависает, пока
-/// тест не вызовет `finish`, и отдаёт тесту токен отмены и колбэк прогресса.
+/// Replacement of `MatchLibrary` for `ImportCoordinator` (stage N4): the test controls the timing, there is
+/// no bridge and no demo, so the coordinator states are checked in isolation. `importDemo` hangs until
+/// the test calls `finish`, and gives the test the cancellation token and the progress callback.
 private enum FakeImporterError: Error { case calledWhileRunning }
 
 private final class FakeImporter: DemoImporting, @unchecked Sendable {
@@ -21,7 +21,7 @@ private final class FakeImporter: DemoImporting, @unchecked Sendable {
     func importDemo(
         at url: URL, cancellation: ParseCancellation, onProgress: @escaping (ParseProgress) -> Void
     ) async throws -> MatchSummary {
-        // Второй параллельный вызов — ошибка координатора; падаем сразу, а не виснем навсегда.
+        // A second parallel call is a coordinator error; fail at once instead of hanging forever.
         let alreadyRunning = lock.withLock { () -> Bool in
             attempts += 1
             return continuation != nil
@@ -66,17 +66,17 @@ final class ImportCoordinatorTests: XCTestCase {
         return (ImportCoordinator(errorLog: log), log)
     }
 
-    /// Ждёт условие, не гадая со временем: опрашивает главный поток до таймаута.
+    /// Waits for a condition without guessing the time: polls the main thread until the timeout.
     private func waitUntil(_ description: String, timeout: TimeInterval = 3, _ condition: () -> Bool) async {
         let deadline = Date().addingTimeInterval(timeout)
         while !condition() {
-            if Date() > deadline { XCTFail("не дождались: \(description)"); return }
+            if Date() > deadline { XCTFail("timed out waiting: \(description)"); return }
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
     }
 
-    /// Даёт отложенным `Task { @MainActor }` шанс выполниться, когда нужно проверить, что
-    /// состояние НЕ изменилось.
+    /// Gives deferred `Task { @MainActor }` a chance to run when the test has to check that
+    /// the state has NOT changed.
     private func letPendingTasksRun() async {
         try? await Task.sleep(nanoseconds: 60_000_000)
     }
@@ -85,7 +85,7 @@ final class ImportCoordinatorTests: XCTestCase {
         _ coordinator: ImportCoordinator, _ importer: FakeImporter
     ) async -> Task<MatchSummary?, Never> {
         let task = Task { await coordinator.importDemo(self.url, into: importer) }
-        await waitUntil("импортёр начал работу") { importer.isWaiting }
+        await waitUntil("the importer has started") { importer.isWaiting }
         return task
     }
 
@@ -100,11 +100,11 @@ final class ImportCoordinatorTests: XCTestCase {
 
         XCTAssertTrue(parsing.canCancel)
         XCTAssertFalse(ImportState.idle.canCancel)
-        XCTAssertFalse(ImportState.cancelling.canCancel, "повторно отменять нельзя")
+        XCTAssertFalse(ImportState.cancelling.canCancel, "it cannot be cancelled twice")
         XCTAssertFalse(ImportState.failed("x").canCancel)
     }
 
-    // ---- обычный ход -----------------------------------------------------------------------------
+    // ---- normal flow -----------------------------------------------------------------------------
 
     func testSuccessReturnsTheSummaryAndGoesIdle() async {
         let (coordinator, log) = makeCoordinator()
@@ -127,7 +127,7 @@ final class ImportCoordinatorTests: XCTestCase {
 
         importer.emitProgress(ParseProgress(stage: .grenades, percent: 65))
 
-        await waitUntil("прогресс дошёл до координатора") {
+        await waitUntil("the progress has reached the coordinator") {
             coordinator.state == .parsing(ParseProgress(stage: .grenades, percent: 65))
         }
         importer.finish(.success(summary))
@@ -139,18 +139,18 @@ final class ImportCoordinatorTests: XCTestCase {
         let importer = FakeImporter()
         let task = await startImport(coordinator, importer)
 
-        importer.finish(.failure(LocalParserError.parseFailed("повреждена")))
+        importer.finish(.failure(LocalParserError.parseFailed("corrupted")))
 
         let result = await task.value
         XCTAssertNil(result)
         guard case .failed(let message) = coordinator.state else {
-            return XCTFail("ожидали .failed, получили \(coordinator.state)")
+            return XCTFail("expected .failed, got \(coordinator.state)")
         }
-        XCTAssertTrue(message.contains("повреждена"))
+        XCTAssertTrue(message.contains("corrupted"))
         XCTAssertEqual(log.load().count, 1)
     }
 
-    // ---- отмена ----------------------------------------------------------------------------------
+    // ---- cancelling ----------------------------------------------------------------------------------
 
     func testCancelSignalsTheImporterThenReturnsToIdleWithoutLoggingAnError() async throws {
         let (coordinator, log) = makeCoordinator()
@@ -162,14 +162,14 @@ final class ImportCoordinatorTests: XCTestCase {
         coordinator.cancel()
 
         XCTAssertEqual(coordinator.state, .cancelling)
-        XCTAssertTrue(token.isCancelled, "импортёр должен получить сигнал отмены")
+        XCTAssertTrue(token.isCancelled, "the importer must get the cancellation signal")
 
         importer.finish(.failure(LocalParserError.cancelled))
 
         let result = await task.value
         XCTAssertNil(result)
-        XCTAssertEqual(coordinator.state, .idle, "отмена не ошибка: лист закрывается")
-        XCTAssertTrue(log.load().isEmpty, "отмена не пишется в журнал ошибок")
+        XCTAssertEqual(coordinator.state, .idle, "cancelling is not an error: the sheet closes")
+        XCTAssertTrue(log.load().isEmpty, "cancelling is not written to the error log")
     }
 
     func testCancelWithoutAnImportDoesNothing() {
@@ -180,7 +180,7 @@ final class ImportCoordinatorTests: XCTestCase {
         coordinator.reportPickerFailure(CocoaError(.userCancelled))
         let failed = coordinator.state
         coordinator.cancel()
-        XCTAssertEqual(coordinator.state, failed, "ошибку отмена не стирает")
+        XCTAssertEqual(coordinator.state, failed, "cancelling does not erase an error")
     }
 
     func testSecondCancelIsIgnored() async {
@@ -231,13 +231,13 @@ final class ImportCoordinatorTests: XCTestCase {
         let task = await startImport(coordinator, importer)
         coordinator.cancel()
 
-        importer.finish(.failure(LocalParserError.io("диск полон")))
+        importer.finish(.failure(LocalParserError.io("disk is full")))
 
         _ = await task.value
         guard case .failed(let message) = coordinator.state else {
-            return XCTFail("настоящая ошибка не должна теряться из-за отмены: \(coordinator.state)")
+            return XCTFail("a real error must not be lost because of the cancellation: \(coordinator.state)")
         }
-        XCTAssertTrue(message.contains("диск полон"))
+        XCTAssertTrue(message.contains("disk is full"))
         XCTAssertEqual(log.load().count, 1)
     }
 
@@ -247,7 +247,7 @@ final class ImportCoordinatorTests: XCTestCase {
         let task = await startImport(coordinator, importer)
         coordinator.cancel()
 
-        // Разбор успел закончиться раньше, чем увидел отмену: результат уже в кэше.
+        // The parsing finished before it saw the cancellation: the result is already in the cache.
         importer.finish(.success(summary))
 
         let result = await task.value
@@ -268,7 +268,7 @@ final class ImportCoordinatorTests: XCTestCase {
         let tokens = importer.allTokens
         XCTAssertEqual(tokens.count, 2)
         XCTAssertTrue(tokens[0].isCancelled)
-        XCTAssertFalse(tokens[1].isCancelled, "отменённый токен не должен переходить в следующий разбор")
+        XCTAssertFalse(tokens[1].isCancelled, "a cancelled token must not pass to the next parsing")
         XCTAssertTrue(tokens[0] !== tokens[1])
 
         importer.finish(.success(summary))
@@ -284,7 +284,7 @@ final class ImportCoordinatorTests: XCTestCase {
         let second = await coordinator.importDemo(url, into: importer)
 
         XCTAssertNil(second)
-        XCTAssertEqual(importer.callCount, 1, "второй импорт не должен дойти до импортёра")
+        XCTAssertEqual(importer.callCount, 1, "the second import must not reach the importer")
         importer.finish(.success(summary))
         _ = await first.value
     }
@@ -295,7 +295,7 @@ final class ImportCoordinatorTests: XCTestCase {
         let task = await startImport(coordinator, importer)
 
         coordinator.dismissError()
-        XCTAssertTrue(coordinator.state.isBusy, "лист нельзя закрыть посреди разбора")
+        XCTAssertTrue(coordinator.state.isBusy, "the sheet cannot be closed in the middle of the parsing")
 
         importer.finish(.failure(LocalParserError.parseFailed("x")))
         _ = await task.value

@@ -6,10 +6,10 @@ struct ErrorLogEntry: Codable, Identifiable {
     let message: String
 }
 
-/// Журнал ошибок импорта для диагностики (этап I6, `ipad-doc.md` разд. 11): последние записи
-/// на диске (`Application Support/error-log.json`), кнопка «скопировать» в `SettingsView`.
-/// Пути к файлам пользователя (демка, выбранная в «Файлах») вычищаются перед записью —
-/// в скопированном журнале их быть не должно.
+/// Import error log for diagnostics (stage I6, `ipad-doc.md` sec. 11): the last entries
+/// are on disk (`Application Support/error-log.json`), `SettingsView` has a copy button.
+/// Paths to the user's files (a demo chosen in Files) are removed before writing:
+/// the copied log must not contain them.
 final class ErrorLog {
     static let shared = ErrorLog()
 
@@ -53,8 +53,8 @@ final class ErrorLog {
         try? FileManager.default.removeItem(at: fileURL)
     }
 
-    /// Текст для копирования: новые записи сверху, формат даты фиксированный (не зависит от
-    /// локали устройства — так его проще читать в тикете).
+    /// Text for copying: new entries on top, the date format is fixed (does not depend on
+    /// the device locale, which makes it easier to read in a ticket).
     func formattedForCopying() -> String {
         let formatter = ISO8601DateFormatter()
         return load()
@@ -63,10 +63,10 @@ final class ErrorLog {
             .joined(separator: "\n")
     }
 
-    /// Заменяет похожее на абсолютный путь файловой системы (`/Users/...`, `/var/...`,
-    /// `/private/...` и любую последовательность без пробелов с двумя и более `/`) на
-    /// плейсхолдер — ошибки файлового доступа (`NSFileCoordinator`, `NSError`) иногда несут
-    /// путь к демке пользователя в `localizedDescription`.
+    /// Replaces whatever looks like an absolute file system path (`/Users/...`, `/var/...`,
+    /// `/private/...` and any run without spaces that has two or more `/`) with
+    /// a placeholder: file access errors (`NSFileCoordinator`, `NSError`) sometimes carry
+    /// the path to the user's demo in `localizedDescription`.
     static func redactingPaths(_ message: String) -> String {
         guard let regex = try? NSRegularExpression(pattern: #"\S*/\S+/\S+"#) else { return message }
         let range = NSRange(message.startIndex..., in: message)

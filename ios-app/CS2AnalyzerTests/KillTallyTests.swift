@@ -1,70 +1,70 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Убийства и смерти за матч к тику (`KillTally`). Данные — `ReplayFixtures` (два раунда с разными
-/// сторонами, ожидания посчитаны от руки; описание событий в `makeEarlierRound`).
+/// Kills and deaths of the match by a tick (`KillTally`). The data is `ReplayFixtures` (two rounds with different
+/// sides, the expected values are counted by hand; the events are described in `makeEarlierRound`).
 final class KillTallyTests: XCTestCase {
     private func tally(_ match: MatchModel, roundNumber: Int, tick: Int) -> [Int: KillDeathCount] {
         let round = match.rounds.first { $0.number == roundNumber }!
         return KillTally.tally(match: match, round: round, tick: tick)
     }
 
-    // ---- один раунд --------------------------------------------------------------------------------
+    // ---- one round ---------------------------------------------------------------------------------
 
     func testNothingCountsBeforeTheFirstKillAndTheKillTickIsInclusive() {
-        let match = ReplayFixtures.makeMatch() // единственный раунд: delta (CT) убил charlie (T) на тике 1010
+        let match = ReplayFixtures.makeMatch() // the only round: delta (CT) killed charlie (T) at tick 1010
         XCTAssertTrue(tally(match, roundNumber: 1, tick: 1009).isEmpty)
 
         let atKill = tally(match, roundNumber: 1, tick: 1010)
         XCTAssertEqual(atKill[3], KillDeathCount(kills: 1, deaths: 0))
         XCTAssertEqual(atKill[2], KillDeathCount(kills: 0, deaths: 1))
-        XCTAssertNil(atKill[0], "не участвовавшие в событиях не появляются")
+        XCTAssertNil(atKill[0], "those who took no part in the events do not appear")
     }
 
-    // ---- несколько раундов -------------------------------------------------------------------------
+    // ---- several rounds ----------------------------------------------------------------------------
 
     func testEarlierRoundsCountInFullAndTheCurrentOneUpToTheTick() {
         let match = ReplayFixtures.makeTwoRoundMatch()
 
-        // Раунд 2, до его убийства (тик 1009): только раунд 1.
+        // Round 2, before its kill (tick 1009): only round 1.
         let before = tally(match, roundNumber: 2, tick: 1009)
-        // Раунд 1: alpha убил bravo (враг, alpha CT / bravo T) -> kill alpha, death bravo;
-        // charlie убил alpha — оба CT, это убийство своего: death alpha, kill charlie НЕ считается;
-        // delta погиб от мира (killer -1): death delta.
+        // Round 1: alpha killed bravo (an enemy, alpha CT / bravo T) -> kill for alpha, death for bravo;
+        // charlie killed alpha, both are CT, a team kill: death for alpha, the kill of charlie does NOT count;
+        // delta died from the world (killer -1): death for delta.
         XCTAssertEqual(before[0], KillDeathCount(kills: 1, deaths: 1))
         XCTAssertEqual(before[1], KillDeathCount(kills: 0, deaths: 1))
-        XCTAssertNil(before[2], "убийство своего не даёт убийства")
+        XCTAssertNil(before[2], "a team kill gives no kill")
         XCTAssertEqual(before[3], KillDeathCount(kills: 0, deaths: 1))
 
-        // Раунд 2, тик 1010: delta (CT) убил charlie (T) — враг.
+        // Round 2, tick 1010: delta (CT) killed charlie (T), an enemy.
         let after = tally(match, roundNumber: 2, tick: 1010)
-        XCTAssertEqual(after[3], KillDeathCount(kills: 1, deaths: 1), "убийство врага + смерть от мира в раунде 1")
-        XCTAssertEqual(after[2], KillDeathCount(kills: 0, deaths: 1), "смерть засчитывается")
-        XCTAssertEqual(after[0], KillDeathCount(kills: 1, deaths: 1), "остальные без изменений")
+        XCTAssertEqual(after[3], KillDeathCount(kills: 1, deaths: 1), "killed an enemy + died from the world in round 1")
+        XCTAssertEqual(after[2], KillDeathCount(kills: 0, deaths: 1), "the death counts")
+        XCTAssertEqual(after[0], KillDeathCount(kills: 1, deaths: 1), "the others are unchanged")
     }
 
     func testTeamsOfEachRoundDecideWhatIsATeamKill() {
-        // В раунде 1 alpha убил bravo как врага (alpha CT, bravo T) — это убийство (см. тест выше). Если
-        // в том раунде они союзники, это убийство своего: убийств нет, смерть bravo остаётся.
+        // In round 1 alpha killed bravo as an enemy (alpha CT, bravo T), which is a kill (see the test above). If
+        // they are teammates in that round, it is a team kill: no kills, the death of bravo stays.
         var match = ReplayFixtures.makeTwoRoundMatch()
         match.rounds[0].teams = [.ct, .ct, .ct, .t, nil]
         let counted = tally(match, roundNumber: 2, tick: 1000)
-        XCTAssertEqual(counted[0], KillDeathCount(kills: 0, deaths: 1), "alpha: убийство союзника не в счёт, сам погиб")
-        XCTAssertEqual(counted[1]?.deaths, 1, "смерть считается всегда")
+        XCTAssertEqual(counted[0], KillDeathCount(kills: 0, deaths: 1), "alpha: the team kill does not count, died himself")
+        XCTAssertEqual(counted[1]?.deaths, 1, "a death always counts")
     }
 
     func testLaterRoundsAreIgnored() {
         var match = ReplayFixtures.makeTwoRoundMatch()
         var later = ReplayFixtures.makeRound()
         later.number = 3
-        // bravo (CT) убивает charlie (T) в раунде 3.
+        // bravo (CT) kills charlie (T) in round 3.
         later.events.kills = [Kill(tick: 5000, killer: 1, victim: 2, assister: -1, weapon: 3, flags: 0)]
         match.rounds.append(later)
 
         let result = tally(match, roundNumber: 2, tick: 9999)
 
-        XCTAssertEqual(result[1]?.kills ?? 0, 0, "убийство третьего раунда не входит в счёт второго")
-        XCTAssertEqual(result[2]?.deaths, 1, "charlie: только смерть второго раунда, не третьего")
+        XCTAssertEqual(result[1]?.kills ?? 0, 0, "a kill of the third round is not in the count of the second")
+        XCTAssertEqual(result[2]?.deaths, 1, "charlie: only the death of the second round, not of the third")
     }
 
     func testSuicideCountsAsADeathOnly() {
@@ -75,7 +75,7 @@ final class KillTallyTests: XCTestCase {
     }
 
     func testASuicideOfAPlayerWithoutASideIsStillNotAKill() {
-        // Сторона неизвестна: проверка «свой» ничего не скажет, самоубийство исключает только killer == victim.
+        // The side is unknown: the teammate check says nothing, only killer == victim excludes a suicide.
         var match = ReplayFixtures.makeMatch()
         match.rounds[0].teams = [nil, .ct, .t, .ct, nil]
         match.rounds[0].events.kills = [Kill(tick: 1004, killer: 0, victim: 0, assister: -1, weapon: 3, flags: 0)]
@@ -83,14 +83,14 @@ final class KillTallyTests: XCTestCase {
     }
 
     func testAKillWithAnUnknownSideCountsAsAKill() {
-        // У убийцы стороны в раунде нет данных: «свой» определить нельзя, значит это убийство (как в stats.rs).
+        // The killer has no side in the round: a teammate cannot be told, so it is a kill (as in stats.rs).
         var match = ReplayFixtures.makeMatch()
         match.rounds[0].teams = [nil, .ct, .t, .ct, nil]
         match.rounds[0].events.kills = [Kill(tick: 1004, killer: 0, victim: 2, assister: -1, weapon: 3, flags: 0)]
         XCTAssertEqual(tally(match, roundNumber: 1, tick: 1012)[0]?.kills, 1)
     }
 
-    // ---- реальные данные: итог совпадает со статистикой парсера ------------------------------------
+    // ---- real data: the total equals the parser's statistics ---------------------------------------
 
     func testTotalsAtTheEndOfTheMatchEqualTheParserStatistics() throws {
         for resource in ["sample_mirage", "sample_ancient"] {
@@ -103,8 +103,8 @@ final class KillTallyTests: XCTestCase {
             XCTAssertFalse(match.stats.perPlayer.isEmpty)
             for stat in match.stats.perPlayer {
                 let mine = result[stat.player] ?? KillDeathCount()
-                XCTAssertEqual(mine.kills, stat.kills, "\(resource): убийства игрока \(stat.player)")
-                XCTAssertEqual(mine.deaths, stat.deaths, "\(resource): смерти игрока \(stat.player)")
+                XCTAssertEqual(mine.kills, stat.kills, "\(resource): kills of player \(stat.player)")
+                XCTAssertEqual(mine.deaths, stat.deaths, "\(resource): deaths of player \(stat.player)")
             }
         }
     }

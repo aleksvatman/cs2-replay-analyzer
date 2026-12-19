@@ -4,35 +4,35 @@ enum GrenadeKind: String, Codable, Equatable {
     case smoke
     case he
     case flash
-    /// Молотов и зажигательная граната — один тип, рисуются одинаково.
+    /// Molotov and incendiary grenade are one type and are drawn the same way.
     case fire
     case decoy
 }
 
-/// Область, которую оставляет дым или огонь.
+/// The area left by smoke or fire.
 struct Area: Codable, Equatable {
     var startTick: Int
-    /// `nil`, если эффект не закончился до конца раунда (демка не пишет события конца).
+    /// `nil` if the effect did not end before the end of the round (the demo has no end event then).
     var endTick: Int?
     var x: Int
     var y: Int
     var z: Int
 }
 
-/// Одна брошенная граната. Траектория содержит точку на каждом тике от `throwTick` до
-/// `endTick`, поэтому отрезками между точками можно нарисовать и излом после удара о стену.
-/// `ticks` не совпадает по индексам с `Round.ticks` (там шаг 4).
+/// One thrown grenade. The trajectory has a point for every tick from `throwTick` to
+/// `endTick`, so segments between the points also show the bend after a bounce off a wall.
+/// The indices of `ticks` do not match `Round.ticks` (its step is 4).
 struct Grenade: Codable, Equatable {
     var type: GrenadeKind
-    /// `Player.index` бросившего.
+    /// `Player.index` of the thrower.
     var thrower: Int
     var throwTick: Int
-    /// Конец полёта: взрыв HE, вспышка, раскрытие дыма, начало огня.
+    /// End of the flight: HE explosion, flash, smoke bloom, start of the fire.
     var endTick: Int
     var ticks: [Int] = []
     var x: [Int] = []
     var y: [Int] = []
     var z: [Int] = []
-    /// Только у дыма и огня.
+    /// Only for smoke and fire.
     var area: Area?
 }

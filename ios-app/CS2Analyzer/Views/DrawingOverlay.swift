@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Рамки областей для привязки рисунка; их сообщают радар, панели команд и полоса управления.
+/// Frames of the regions a drawing is attached to; reported by the radar, the team panels and the controls strip.
 struct DrawingFramesKey: PreferenceKey {
     enum Part: Hashable {
         case region(DrawingRegion)
@@ -32,12 +32,12 @@ extension DrawingLayout {
     }
 }
 
-/// Слой рисования поверх радара и карточек. `Equatable` и без тика повтора: таймер
-/// воспроизведения (30 Гц) не перерисовывает рисунок.
+/// Drawing layer over the radar and the cards. `Equatable` and without the replay tick: the playback
+/// timer (30 Hz) does not redraw the drawing.
 struct DrawingOverlay: View, Equatable {
     let board: DrawingBoard
     let layout: DrawingLayout
-    /// Инструмент открыт: касания рисуют. Иначе рисунок только виден, касания идут к экрану под ним.
+    /// The tool is open: touches draw. Otherwise the drawing is only visible and touches go to the screen below.
     let isActive: Bool
 
     @GestureState private var isTouching = false
@@ -59,12 +59,12 @@ struct DrawingOverlay: View, Equatable {
         .gesture(stroke)
         .allowsHitTesting(isActive)
         .onChange(of: isTouching) { _, touching in
-            // Обычное завершение обрабатывает `onEnded`; если его не было, жест прервала система.
+            // A normal end is handled by `onEnded`; if it did not come, the system interrupted the gesture.
             guard !touching else { return }
             Task { @MainActor in board.interrupt() }
         }
-        // Слой лежит поверх всего экрана и заслонил бы карточки от VoiceOver; число элементов
-        // рисунка сообщает кнопка «Рисование».
+        // The layer covers the whole screen and would hide the cards from VoiceOver; the number of drawing
+        // elements is reported by the "Drawing" button.
         .accessibilityHidden(true)
     }
 
@@ -78,7 +78,7 @@ struct DrawingOverlay: View, Equatable {
             .onEnded { _ in board.end() }
     }
 
-    /// Прозрачность накладывается на весь штрих целиком, поэтому самопересечения не темнее.
+    /// The opacity applies to the whole stroke, so self-intersections are not darker.
     private func draw(_ element: DrawingElement, in context: GraphicsContext) {
         guard let (points, width) = element.resolved(in: layout), let first = points.first else { return }
         let color = GraphicsContext.Shading.color(element.color.swiftUIColor)
@@ -91,7 +91,7 @@ struct DrawingOverlay: View, Equatable {
             } else {
                 layer.fill(Self.dot(at: first, width: width), with: color)
             }
-            // Стёртое вырезается только из этого элемента, нарисованное позже не страдает.
+            // What is erased is cut only from this element, anything drawn later is not affected.
             layer.blendMode = .destinationOut
             for erasure in element.resolvedErasures(in: layout) {
                 if erasure.points.count == 1 {
@@ -105,7 +105,7 @@ struct DrawingOverlay: View, Equatable {
         }
     }
 
-    /// Кружок ластика под пальцем: видно, что именно стирается.
+    /// Eraser circle under the finger: shows what exactly is being erased.
     private func drawEraser(at point: CGPoint, in context: GraphicsContext) {
         let ring = Self.dot(at: point, width: CGFloat(board.eraserWidth))
         context.fill(ring, with: .color(.white.opacity(0.3)))
@@ -132,7 +132,7 @@ struct DrawingOverlay: View, Equatable {
         }
     }
 
-    /// Плавная линия: кривые между серединами отрезков, сами точки — управляющие.
+    /// Smooth line: curves between the middles of the segments, the points themselves are control points.
     private static func smoothPath(_ points: [CGPoint]) -> Path {
         var path = Path()
         path.move(to: points[0])
@@ -144,7 +144,7 @@ struct DrawingOverlay: View, Equatable {
     }
 }
 
-/// Вся область слоя, кроме полосы управления (заливка even-odd).
+/// The whole layer area except the controls strip (even-odd fill).
 private struct DrawingArea: Shape {
     let excluded: CGRect?
 

@@ -1,7 +1,7 @@
 import Darwin
 import Foundation
 
-/// Текущая резидентная память процесса (байты), для замера декодирования на I1.
+/// Current resident memory of the process (bytes), for the decoding measurement in I1.
 func residentMemoryBytes() -> UInt64 {
     var info = mach_task_basic_info()
     var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size / MemoryLayout<integer_t>.size)

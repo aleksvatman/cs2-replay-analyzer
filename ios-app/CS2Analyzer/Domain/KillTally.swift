@@ -5,10 +5,10 @@ struct KillDeathCount: Equatable {
     var deaths = 0
 }
 
-/// Убийства и смерти игроков за матч к заданному тику (этап N7, карточки игроков): все раунды до
-/// текущего целиком плюс текущий до тика включительно. Правила те же, что у `stats.rs` парсера, чтобы
-/// итог на конец матча совпадал с `MatchModel.stats`: смерть засчитывается любая (в том числе
-/// самоубийство и от мира), убийство — только врага (убийство своего и самоубийство не в счёт).
+/// Kills and deaths of the players by a given tick of the match (stage N7, player cards): all the earlier
+/// rounds in full plus the current one up to and including the tick. The rules are those of the parser's `stats.rs`,
+/// so that the total at the end of the match equals `MatchModel.stats`: any death counts (including
+/// suicide and the world), a kill counts only for an enemy (team kills and suicide do not).
 enum KillTally {
     static func tally(match: MatchModel, round: Round, tick: Int) -> [Int: KillDeathCount] {
         var result: [Int: KillDeathCount] = [:]

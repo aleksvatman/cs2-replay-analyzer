@@ -1,9 +1,9 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Логика рисования поверх повтора (план III). Ожидаемые координаты посчитаны вручную.
+/// Logic of drawing over the replay (plan III). The expected coordinates are counted by hand.
 final class DrawingBoardTests: XCTestCase {
-    /// Широкая раскладка: панели 100 по бокам, радар 400×400, управление под радаром.
+    /// Wide layout: panels of 100 on both sides, the radar is 400×400, the controls are below the radar.
     private let wide = DrawingLayout(
         isWide: true,
         frames: [
@@ -13,7 +13,7 @@ final class DrawingBoardTests: XCTestCase {
         ],
         controls: CGRect(x: 110, y: 420, width: 400, height: 80)
     )
-    /// Узкая: панели полосами, радар 200×200 в другом месте.
+    /// Narrow layout: panels as strips, the radar is 200×200 in another place.
     private let narrow = DrawingLayout(
         isWide: false,
         frames: [
@@ -30,12 +30,12 @@ final class DrawingBoardTests: XCTestCase {
         board.end()
     }
 
-    // MARK: - Привязка и координаты
+    // MARK: - Anchor and coordinates
 
     func testRadarStrokeKeepsItsMapPositionAndRelativeWidthInAnotherLayout() throws {
         let board = DrawingBoard()
         board.style.width = 8
-        // Радар: (210, 100) это четверть ширины от угла, (310, 200) — половина.
+        // Radar: (210, 100) is a quarter of the width from the corner, (310, 200) is a half.
         drawLine(on: board, from: CGPoint(x: 210, y: 100), to: CGPoint(x: 310, y: 200))
         let element = try XCTUnwrap(board.elements.first)
 
@@ -59,7 +59,7 @@ final class DrawingBoardTests: XCTestCase {
         var hidden = wide
         hidden.frames[.tPanel] = nil
         XCTAssertNil(element.resolved(in: hidden))
-        XCTAssertNotNil(element.resolved(in: wide), "панель вернулась — рисунок вернулся")
+        XCTAssertNotNil(element.resolved(in: wide), "the panel is back, so the drawing is back")
     }
 
     func testStrokeStaysAnchoredToTheRegionWhereItStarted() throws {
@@ -86,7 +86,7 @@ final class DrawingBoardTests: XCTestCase {
         XCTAssertFalse(board.canUndo)
     }
 
-    // MARK: - Штрих
+    // MARK: - Stroke
 
     func testStyleIsFixedWhenTheStrokeStarts() {
         let board = DrawingBoard()
@@ -128,10 +128,10 @@ final class DrawingBoardTests: XCTestCase {
         board.interrupt()
         XCTAssertEqual(board.elements.count, 1)
         board.interrupt()
-        XCTAssertEqual(board.elements.count, 1, "повторное прерывание ничего не меняет")
+        XCTAssertEqual(board.elements.count, 1, "a repeated interruption changes nothing")
     }
 
-    // MARK: - Отмена и очистка
+    // MARK: - Undo and clear
 
     func testUndoGoesBackStepByStepToAnEmptyBoard() {
         let board = DrawingBoard()
@@ -141,7 +141,7 @@ final class DrawingBoardTests: XCTestCase {
         XCTAssertEqual(board.elements.count, 2)
 
         board.undo()
-        XCTAssertEqual(board.elements, first, "снят последний штрих, а не первый")
+        XCTAssertEqual(board.elements, first, "the last stroke is undone, not the first")
         board.undo()
         XCTAssertTrue(board.isEmpty)
         XCTAssertFalse(board.canUndo)
@@ -152,7 +152,7 @@ final class DrawingBoardTests: XCTestCase {
     func testClearIsOneUndoableStep() {
         let board = DrawingBoard()
         board.clear()
-        XCTAssertFalse(board.canUndo, "очистка пустого экрана не шаг")
+        XCTAssertFalse(board.canUndo, "clearing an empty screen is not a step")
 
         drawLine(on: board, from: CGPoint(x: 200, y: 50), to: CGPoint(x: 250, y: 50))
         drawLine(on: board, from: CGPoint(x: 200, y: 90), to: CGPoint(x: 250, y: 90))
@@ -185,7 +185,7 @@ final class DrawingBoardTests: XCTestCase {
         XCTAssertFalse(board.canUndo)
     }
 
-    // MARK: - Фигуры
+    // MARK: - Shapes
 
     private func drag(_ tool: DrawingTool, on board: DrawingBoard, _ points: [(CGFloat, CGFloat)]) {
         board.tool = tool
@@ -205,7 +205,7 @@ final class DrawingBoardTests: XCTestCase {
     }
 
     func testSquareAndCircleHaveEqualSidesInEveryDirection() {
-        // Из (300, 200): большее смещение 60, меньшее 20 — сторона 60 в сторону пальца.
+        // From (300, 200): the larger offset is 60, the smaller is 20, so the side is 60 towards the finger.
         let cases: [((CGFloat, CGFloat), CGRect)] = [
             ((360, 220), CGRect(x: 300, y: 200, width: 60, height: 60)),
             ((280, 260), CGRect(x: 240, y: 200, width: 60, height: 60)),
@@ -231,9 +231,9 @@ final class DrawingBoardTests: XCTestCase {
         }
     }
 
-    // MARK: - Ластик
+    // MARK: - Eraser
 
-    /// Линия толщиной 4 по y = 100 от x = 200 до 400; ластик по умолчанию диаметром 20.
+    /// A line 4 wide along y = 100 from x = 200 to 400; the default eraser has a diameter of 20.
     private func boardWithLine() -> DrawingBoard {
         let board = DrawingBoard()
         drag(.line, on: board, [(200, 100), (400, 100)])
@@ -250,9 +250,9 @@ final class DrawingBoardTests: XCTestCase {
         drag(.eraser, on: board, [(300, 60), (300, 140)])
         XCTAssertEqual(board.elements.count, 1)
         let line = board.elements[0]
-        XCTAssertFalse(touches(line, x: 300, y: 100), "под ластиком пусто")
+        XCTAssertFalse(touches(line, x: 300, y: 100), "nothing under the eraser")
         XCTAssertFalse(touches(line, x: 308, y: 100))
-        XCTAssertTrue(touches(line, x: 315, y: 100), "рядом линия цела")
+        XCTAssertTrue(touches(line, x: 315, y: 100), "the line next to it is intact")
         XCTAssertTrue(touches(line, x: 285, y: 100))
     }
 
@@ -265,26 +265,26 @@ final class DrawingBoardTests: XCTestCase {
 
         drag(.line, on: board, [(250, 100), (350, 100)])
         XCTAssertTrue(board.elements[2].erasures.isEmpty)
-        XCTAssertTrue(touches(board.elements[2], x: 300, y: 100), "нарисованное поверх стёртого видно")
+        XCTAssertTrue(touches(board.elements[2], x: 300, y: 100), "what is drawn over the erased place is visible")
         XCTAssertFalse(touches(board.elements[0], x: 300, y: 100))
     }
 
     func testSeparateEraserPassesDoNotEraseBetweenThem() {
         let board = boardWithLine()
-        // Одно движение: задело линию у 250, ушло вниз, снова пересекло её у 350 снизу вверх.
-        // Ошибочное соединение следов прошло бы через (300, 100).
+        // One movement: touched the line at 250, went down, crossed it again at 350 from below.
+        // Wrongly joined traces would go through (300, 100).
         drag(.eraser, on: board, [(250, 100), (250, 160), (350, 160), (350, 40)])
         let line = board.elements[0]
         XCTAssertFalse(touches(line, x: 250, y: 100))
         XCTAssertFalse(touches(line, x: 350, y: 100))
-        XCTAssertTrue(touches(line, x: 300, y: 100), "между касаниями линия цела")
+        XCTAssertTrue(touches(line, x: 300, y: 100), "the line is intact between the touches")
     }
 
     func testNewPassFromTheSamePointUsesItsOwnSize() {
         let board = boardWithLine()
-        drag(.eraser, on: board, [(300, 100)]) // радиус 10
+        drag(.eraser, on: board, [(300, 100)]) // radius 10
         board.eraserWidth = 32
-        drag(.eraser, on: board, [(300, 100)]) // радиус 16
+        drag(.eraser, on: board, [(300, 100)]) // radius 16
         XCTAssertFalse(touches(board.elements[0], x: 313, y: 100))
         XCTAssertTrue(touches(board.elements[0], x: 320, y: 100))
     }
@@ -295,11 +295,11 @@ final class DrawingBoardTests: XCTestCase {
         drag(.eraser, on: board, [(190, 100), (300, 100), (410, 100)])
         XCTAssertTrue(board.isEmpty)
         board.undo()
-        XCTAssertEqual(board.elements, before, "одно движение ластика — один шаг")
+        XCTAssertEqual(board.elements, before, "one eraser movement is one step")
     }
 
     func testObjectEraserRemovesTheWholeElementWithinItsReach() {
-        // Досягаемость: радиус ластика 10 + половина толщины 2 = 12.
+        // Reach: eraser radius 10 + half of the width 2 = 12.
         let board = boardWithLine()
         board.eraserMode = .object
         drag(.eraser, on: board, [(300, 113)])
@@ -316,7 +316,7 @@ final class DrawingBoardTests: XCTestCase {
         board.style.width = 24
         drag(.eraser, on: board, [(300, 100)])
         XCTAssertFalse(touches(board.elements[0], x: 308, y: 100))
-        XCTAssertTrue(touches(board.elements[0], x: 313, y: 100), "радиус остался 10")
+        XCTAssertTrue(touches(board.elements[0], x: 313, y: 100), "the radius is still 10")
     }
 
     func testObjectEraserIgnoresErasedParts() {
@@ -326,7 +326,7 @@ final class DrawingBoardTests: XCTestCase {
         board.eraserWidth = 20
         board.eraserMode = .object
         drag(.eraser, on: board, [(300, 100)])
-        XCTAssertEqual(board.elements.count, 1, "касание внутри дыры ничего не убирает")
+        XCTAssertEqual(board.elements.count, 1, "a touch inside the hole removes nothing")
         drag(.eraser, on: board, [(330, 100)])
         XCTAssertTrue(board.isEmpty)
     }
@@ -337,9 +337,9 @@ final class DrawingBoardTests: XCTestCase {
             drag(tool, on: board, [(200, 100), (300, 200)])
             board.eraserMode = .object
             drag(.eraser, on: board, [(250, 150)])
-            XCTAssertEqual(board.elements.count, 1, "\(tool): внутри пусто")
+            XCTAssertEqual(board.elements.count, 1, "\(tool): empty inside")
             drag(.eraser, on: board, [(250, 200)])
-            XCTAssertTrue(board.isEmpty, "\(tool): нижний край")
+            XCTAssertTrue(board.isEmpty, "\(tool): bottom edge")
         }
     }
 
@@ -350,7 +350,7 @@ final class DrawingBoardTests: XCTestCase {
         drag(.line, on: board, [(200, 100), (400, 100)])
         drag(.eraser, on: board, [(300, 300), (350, 300)])
         board.undo()
-        XCTAssertTrue(board.isEmpty, "отменяется линия, а не пустое движение ластика")
+        XCTAssertTrue(board.isEmpty, "the line is undone, not the empty eraser movement")
     }
 
     func testEraserDoesNotTouchElementsHiddenInThisLayout() {
@@ -367,7 +367,7 @@ final class DrawingBoardTests: XCTestCase {
     func testErasedPartStaysInPlaceInAnotherLayout() {
         let board = boardWithLine()
         drag(.eraser, on: board, [(300, 100)])
-        // В узкой раскладке радар вдвое меньше: x = 50 + (300 - 110) / 2 = 145, y = 70 + 50 = 120.
+        // In the narrow layout the radar is half as large: x = 50 + (300 - 110) / 2 = 145, y = 70 + 50 = 120.
         let hole = CGPoint(x: 145, y: 120), intact = CGPoint(x: 155, y: 120)
         XCTAssertFalse(board.elements[0].isTouched(from: hole, to: hole, diameter: 2, in: narrow))
         XCTAssertTrue(board.elements[0].isTouched(from: intact, to: intact, diameter: 2, in: narrow))
@@ -378,7 +378,7 @@ final class DrawingBoardTests: XCTestCase {
         let before = board.elements
         board.tool = .eraser
         board.begin(at: CGPoint(x: 300, y: 100), in: wide)
-        XCTAssertFalse(board.canUndo, "во время стирания отмены нет")
+        XCTAssertFalse(board.canUndo, "no undo while erasing")
         board.interrupt()
         XCTAssertFalse(board.isStroking)
         XCTAssertNotEqual(board.elements, before)
@@ -404,6 +404,6 @@ final class DrawingBoardTests: XCTestCase {
         board.end()
         let perMove = Date().timeIntervalSince(start) / 101 * 1000
         print("DRAWING-PERF erase per move: \(perMove) ms")
-        XCTAssertLessThan(perMove, 16, "движение ластика должно укладываться в кадр")
+        XCTAssertLessThan(perMove, 16, "an eraser movement must fit into a frame")
     }
 }

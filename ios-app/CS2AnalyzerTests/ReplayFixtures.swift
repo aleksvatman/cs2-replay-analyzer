@@ -1,13 +1,13 @@
 import Foundation
 @testable import CS2Analyzer
 
-/// Маленький матч, собранный вручную для тестов панелей и снимков раунда (этап N7): ожидаемые
-/// значения в тестах считаются по этим данным от руки, а не вычисляются тем же кодом.
+/// A small match built by hand for the tests of the panels and round snapshots (stage N7): the expected
+/// values in the tests are counted from this data by hand, not computed by the same code.
 ///
-/// Раунд: тики снимков 1000, 1004, 1008, 1012 (индексы 0-3), конец 1012.
-/// Игроки: 0 alpha (T), 1 bravo (CT), 2 charlie (T), 3 delta (CT), 4 echo (стороны нет).
+/// Round: snapshot ticks 1000, 1004, 1008, 1012 (indices 0-3), the end is 1012.
+/// Players: 0 alpha (T), 1 bravo (CT), 2 charlie (T), 3 delta (CT), 4 echo (no side).
 enum ReplayFixtures {
-    // Словарь предметов: индекс -> название (как в `MatchModel.weapons`).
+    // Item dictionary: index -> name (as in `MatchModel.weapons`).
     static let weapons = [
         "C4 Explosive",            // 0
         "knife",                   // 1
@@ -43,7 +43,7 @@ enum ReplayFixtures {
             InventoryChange(snapshotIndex: 2, armor: 100, flags: InventoryChange.helmetFlag, itemIds: [0, 1, 2, 3, 4, 4, 5]),
         ]
         alpha.money = [800, 800, 800, 800]
-        // Патроны: AK-47 в руке на снимках 0-1 (30/90, потом 28/90), с снимка 2 в руке флеш (clip 0, reserve 2 — число гранат).
+        // Ammo: the AK-47 is held in snapshots 0-1 (30/90, then 28/90), a flashbang from snapshot 2 (clip 0, reserve 2 is the number of grenades).
         alpha.clip = [30, 28, 0, 0]
         alpha.reserve = [90, 90, 2, 2]
 
@@ -51,12 +51,12 @@ enum ReplayFixtures {
         bravo.hp = [100, 100, 100, 0]
         bravo.weapon = [WeaponChange(snapshotIndex: 0, weaponId: 7)]
         bravo.inventory = [InventoryChange(snapshotIndex: 0, armor: 50, flags: 0, itemIds: [1, 7])]
-        // USP-S: 12/24 на снимках 0-2; на снимке 3 умер (-1, -1).
+        // USP-S: 12/24 in snapshots 0-2; dead in snapshot 3 (-1, -1).
         bravo.clip = [12, 12, 12, -1]
         bravo.reserve = [24, 24, 24, -1]
 
-        // Здоровье 100 весь раунд, но по `events.kills` убит (врагом delta) на тике 1010: «последнее убийство
-        // раунда в hp не видно» (`CLAUDE.md`, особенности данных).
+        // Health is 100 for the whole round, but by `events.kills` he is killed (by the enemy delta) at tick 1010: the last
+        // kill of a round is not visible in hp (`CLAUDE.md`, data quirks).
         var charlie = PlayerTrack()
         charlie.hp = [100, 100, 100, 100]
 
@@ -70,7 +70,7 @@ enum ReplayFixtures {
             )
         ]
         delta.money = [3000, 2900, 2900, 2900]
-        // M4A4 с снимка 1; на снимке 2 запас неизвестен (-1) при известной обойме 10, на снимке 3 запас 0 при обойме 5.
+        // M4A4 from snapshot 1; in snapshot 2 the reserve is unknown (-1) with a known magazine of 10, in snapshot 3 the reserve is 0 with 5 in the magazine.
         delta.clip = [25, 25, 10, 5]
         delta.reserve = [90, 90, -1, 0]
 
@@ -90,9 +90,9 @@ enum ReplayFixtures {
         )
     }
 
-    /// Предыдущий раунд (номер 1, тики 100-108): стороны другие, чем в `makeRound` (alpha и charlie
-    /// здесь CT, bravo и delta — T). События: alpha убил bravo (тик 104), charlie убил alpha (тик 106,
-    /// свои — убийство своего), delta погиб от мира (тик 107, killer -1), echo без стороны.
+    /// The previous round (number 1, ticks 100-108): the sides differ from `makeRound` (alpha and charlie are
+    /// CT here, bravo and delta are T). Events: alpha killed bravo (tick 104), charlie killed alpha (tick 106,
+    /// a team kill), delta died from the world (tick 107, killer -1), echo has no side.
     static func makeEarlierRound() -> Round {
         var events = RoundEvents()
         events.kills = [
@@ -111,7 +111,7 @@ enum ReplayFixtures {
         return round
     }
 
-    /// Два раунда: предыдущий (`makeEarlierRound`, номер 1) и текущий (`makeRound`, номер 2).
+    /// Two rounds: the previous one (`makeEarlierRound`, number 1) and the current one (`makeRound`, number 2).
     static func makeTwoRoundMatch() -> MatchModel {
         var current = makeRound()
         current.number = 2

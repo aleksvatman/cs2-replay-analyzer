@@ -9,7 +9,7 @@ final class DemoHasherTests: XCTestCase {
         return url
     }
 
-    // Контрольные значения SHA-256 из стандарта (FIPS 180-2), не посчитанные самим кодом.
+    // SHA-256 reference values from the standard (FIPS 180-2), not computed by the code itself.
     func testKnownVectors() throws {
         XCTAssertEqual(
             try DemoHasher.sha256Hex(ofFileAt: makeFile(Data("abc".utf8))),
@@ -31,14 +31,14 @@ final class DemoHasherTests: XCTestCase {
     }
 
     func testACancelledTokenStopsHashingWithCancelledNotAnotherError() throws {
-        // Больше одного чанка (4 МБ), чтобы проверка между чанками реально сработала.
+        // More than one chunk (4 MB), so that the check between the chunks really runs.
         let url = try makeFile(Data(count: 9 * 1024 * 1024))
         let token = ParseCancellation()
         token.cancel()
 
         XCTAssertThrowsError(try DemoHasher.sha256Hex(ofFileAt: url, cancellation: token)) { error in
             guard case LocalParserError.cancelled = error else {
-                return XCTFail("ожидали .cancelled, получили \(error)")
+                return XCTFail("expected .cancelled, got \(error)")
             }
         }
     }
@@ -47,7 +47,7 @@ final class DemoHasherTests: XCTestCase {
         let token = ParseCancellation()
         let url = URL(fileURLWithPath: "/no/such/file")
         XCTAssertThrowsError(try DemoHasher.sha256Hex(ofFileAt: url, cancellation: token)) { error in
-            if case LocalParserError.cancelled = error { XCTFail("отсутствие файла не отмена") }
+            if case LocalParserError.cancelled = error { XCTFail("a missing file is not a cancellation") }
         }
     }
 }

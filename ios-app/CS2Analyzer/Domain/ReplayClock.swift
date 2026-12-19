@@ -1,8 +1,8 @@
 import Foundation
 
-/// Часы повтора раунда (`ipad-doc.md` разд. 7): текущее положение — игровой тик, а не
-/// индекс снимка. `advance(by:)` двигает тик по реальному времени и скорости воспроизведения;
-/// логика отделена от `Timer`/`TimelineView`, чтобы её можно было проверить юнит-тестом.
+/// Clock of the round replay (`ipad-doc.md` sec. 7): the current position is a game tick, not a
+/// snapshot index. `advance(by:)` moves the tick by real time and playback speed;
+/// the logic is separated from `Timer`/`TimelineView` so that a unit test can check it.
 @Observable
 final class ReplayClock {
     enum Speed: Double, CaseIterable, Identifiable {
@@ -29,12 +29,12 @@ final class ReplayClock {
     let endTick: Int
     private let tickRate: Int
 
-    /// Тик с дробной частью: `tickRate` — это ticks/с из демки (`MatchModel.tickRate`), и
-    /// на 1× тик должен расти ровно на `tickRate` в секунду, то есть воспроизведение идёт
-    /// в реальном времени раунда. Копить остаток нужно именно в `Double`: округление до
-    /// `Int` на каждом кадре таймера (30 Гц) систематически отстаёт от реального тика —
-    /// на коротких интервалах незаметно, но за весь раунд набегает заметное отставание,
-    /// и 1× выглядит медленнее настоящего темпа игры.
+    /// Tick with a fractional part: `tickRate` is ticks/s from the demo (`MatchModel.tickRate`), and
+    /// at 1× the tick must grow by exactly `tickRate` a second, that is, the replay runs
+    /// in real round time. The remainder has to be kept in `Double`: rounding to
+    /// `Int` on every timer frame (30 Hz) systematically lags behind the real tick,
+    /// which is invisible over short intervals but adds up to a noticeable lag over a whole round,
+    /// and 1× looks slower than the real pace of the game.
     private var preciseTick: Double
     var isPlaying: Bool = false
     var speed: Speed = .normal
@@ -48,7 +48,7 @@ final class ReplayClock {
         self.preciseTick = Double(startTick)
     }
 
-    /// Индекс снимка (шаг `step` тиков, в формате это 4) для текущего тика — не позже него.
+    /// Snapshot index (a step of `step` ticks, 4 in the format) for the current tick, not later than it.
     func snapshotIndex(step: Int = 4) -> Int {
         max(0, (tick - startTick) / step)
     }
@@ -60,8 +60,8 @@ final class ReplayClock {
         }
     }
 
-    /// Продвигает тик на `deltaSeconds` реального времени, если сейчас воспроизведение идёт.
-    /// Останавливается на `endTick`, не переходя его.
+    /// Moves the tick forward by `deltaSeconds` of real time if the replay is playing.
+    /// Stops at `endTick` without passing it.
     func advance(by deltaSeconds: Double) {
         guard isPlaying, deltaSeconds > 0 else { return }
         let deltaTicks = deltaSeconds * Double(tickRate) * speed.rawValue
@@ -74,7 +74,7 @@ final class ReplayClock {
         }
     }
 
-    /// Остановить и вернуться к началу раунда (экран радара закрыт).
+    /// Stop and go back to the start of the round (the radar screen is closed).
     func reset() {
         isPlaying = false
         preciseTick = Double(startTick)

@@ -1,7 +1,7 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// Слева список матчей, справа сводка матча (этап I2) или повтор раунда (I3-I4).
+/// The match list on the left, the match summary (stage I2) or a round replay (I3-I4) on the right.
 struct RootView: View {
     @State private var library = MatchLibrary()
     @State private var settings = AppSettings()
@@ -53,13 +53,13 @@ struct RootView: View {
         .task(id: selection) {
             if let selection { await open(selection) }
         }
-        // После выбора матча список скрыт и сам не открывается (например, при повороте экрана, когда
-        // `.all` показывал его поверх повтора); открыть его можно кнопкой в навигационной панели.
+        // Once a match is selected, the list is hidden and does not open by itself (for example, on rotation, when
+        // `.all` used to show it over the replay); it can be opened with the button in the navigation bar.
         .onChange(of: selection) { _, newValue in
             if newValue != nil { columnVisibility = .detailOnly }
         }
-        // Система сама открывает боковую колонку при смене ориентации; после выбора матча держим её
-        // закрытой при любом изменении размера окна (повороте, разделённом экране).
+        // The system itself opens the side column when the orientation changes; after a match is selected it is kept
+        // closed at any change of the window size (rotation, split screen).
         .background {
             GeometryReader { proxy in
                 Color.clear.onChange(of: proxy.size) { _, _ in
@@ -94,7 +94,7 @@ struct RootView: View {
                 onCancel: importCoordinator.cancel,
                 onDismissError: importCoordinator.dismissError
             )
-            // Пока идёт разбор, закрыть лист можно только кнопкой «Отменить».
+            // While parsing is in progress, the sheet can be closed only with the "Cancel" button.
             .interactiveDismissDisabled(importCoordinator.state.isBusy)
         }
         .sheet(isPresented: $isSettingsPresented) {

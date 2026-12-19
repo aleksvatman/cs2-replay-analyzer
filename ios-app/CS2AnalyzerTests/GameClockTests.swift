@@ -1,12 +1,12 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Внутриигровой таймер на тик (этап N7b/UI). Раунд собран вручную, ожидаемые секунды посчитаны от
-/// руки по формулам `docs/format.md`, а не тем же кодом.
+/// In-game timer at a tick (stage N7b/UI). The round is built by hand, the expected seconds are counted
+/// by hand from the formulas in `docs/format.md`, not by the same code.
 ///
-/// Снимки (индекс: тик, игровое время мс): 0: 1000, 10 000; 1: 1004, 12 500; 2: 1008, 15 000;
-/// 3: 1012, 17 500; 4: 1016, 20 000; 5: 1020, 22 500. Основное время начинается в 15 000 мс,
-/// длится 115 с. Бомба (в сценариях с ней) установлена на тике 1016 и взрывается в 60 000 мс.
+/// Snapshots (index: tick, game time in ms): 0: 1000, 10 000; 1: 1004, 12 500; 2: 1008, 15 000;
+/// 3: 1012, 17 500; 4: 1016, 20 000; 5: 1020, 22 500. The main time starts at 15 000 ms and
+/// lasts 115 s. The bomb (where there is one) is planted at tick 1016 and explodes at 60 000 ms.
 final class GameClockTests: XCTestCase {
     private func makeRound(planted: Bool = false, defused: Bool = false) -> Round {
         var round = ReplayFixtures.makeRound()
@@ -31,30 +31,30 @@ final class GameClockTests: XCTestCase {
 
     func testFreezeCountsDownToTheRoundStartRoundingUp() {
         let round = makeRound()
-        // 15 000 - 10 000 = 5 с; 15 000 - 12 500 = 2,5 с -> 3 с.
+        // 15 000 - 10 000 = 5 s; 15 000 - 12 500 = 2.5 s -> 3 s.
         XCTAssertEqual(reading(round, 1000), ClockReading(phase: .freeze, seconds: 5))
         XCTAssertEqual(reading(round, 1004), ClockReading(phase: .freeze, seconds: 3))
     }
 
     func testLiveTimeStartsAtTheFullRoundTimeWhenTheFreezeEnds() {
         let round = makeRound()
-        // Игровое время равно началу основного времени: 115 с, а не заморозка 0 с.
+        // The game time equals the start of the main time: 115 s, not a freeze time of 0 s.
         XCTAssertEqual(reading(round, 1008), ClockReading(phase: .live, seconds: 115))
-        // 115 000 - 2 500 = 112 500 мс -> 113 с.
+        // 115 000 - 2 500 = 112 500 ms -> 113 s.
         XCTAssertEqual(reading(round, 1012), ClockReading(phase: .live, seconds: 113))
     }
 
     func testATickBetweenSnapshotsUsesTheSnapshotAtOrBeforeIt() {
         let round = makeRound()
         XCTAssertEqual(reading(round, 1011), reading(round, 1008))
-        XCTAssertEqual(reading(round, 1999), reading(round, 1020), "после конца раунда — последний снимок")
-        XCTAssertEqual(reading(round, 5), reading(round, 1000), "до начала раунда — первый снимок")
+        XCTAssertEqual(reading(round, 1999), reading(round, 1020), "after the end of the round: the last snapshot")
+        XCTAssertEqual(reading(round, 5), reading(round, 1000), "before the start of the round: the first snapshot")
     }
 
     func testBombTimerReplacesTheRoundTimerFromThePlant() {
         let round = makeRound(planted: true)
-        XCTAssertEqual(reading(round, 1012), ClockReading(phase: .live, seconds: 113), "до установки таймер раунда")
-        // 60 000 - 20 000 = 40 с; 60 000 - 22 500 = 37,5 с -> 38 с.
+        XCTAssertEqual(reading(round, 1012), ClockReading(phase: .live, seconds: 113), "the round timer before the plant")
+        // 60 000 - 20 000 = 40 s; 60 000 - 22 500 = 37.5 s -> 38 s.
         XCTAssertEqual(reading(round, 1016), ClockReading(phase: .bomb, seconds: 40))
         XCTAssertEqual(reading(round, 1020), ClockReading(phase: .bomb, seconds: 38))
     }
@@ -68,13 +68,13 @@ final class GameClockTests: XCTestCase {
     func testPlantWithoutBlowTimeKeepsTheRoundTimer() {
         var round = makeRound(planted: true)
         round.bomb.blowTime = nil
-        XCTAssertEqual(reading(round, 1016), ClockReading(phase: .live, seconds: 110), "115 000 - (20 000 - 15 000) = 110 000 мс")
+        XCTAssertEqual(reading(round, 1016), ClockReading(phase: .live, seconds: 110), "115 000 - (20 000 - 15 000) = 110 000 ms")
     }
 
     func testTimeNeverGoesBelowZero() {
         var round = makeRound()
         round.gameTimes = [10_000, 12_500, 15_000, 140_000, 150_000, 160_000]
-        XCTAssertEqual(reading(round, 1012), ClockReading(phase: .live, seconds: 0), "прошло 125 с из 115")
+        XCTAssertEqual(reading(round, 1012), ClockReading(phase: .live, seconds: 0), "125 s of 115 have passed")
         var bomb = makeRound(planted: true)
         bomb.gameTimes = [10_000, 12_500, 15_000, 17_500, 61_000, 62_000]
         XCTAssertEqual(reading(bomb, 1016), ClockReading(phase: .bomb, seconds: 0))
@@ -85,14 +85,14 @@ final class GameClockTests: XCTestCase {
         old.gameTimes = nil
         old.roundStarts = nil
         old.roundTime = nil
-        XCTAssertNil(reading(old, 1008), "матч разобран до N7b")
+        XCTAssertNil(reading(old, 1008), "the match was parsed before N7b")
         var noRoundTime = makeRound()
         noRoundTime.roundTime = nil
-        XCTAssertEqual(reading(noRoundTime, 1000), ClockReading(phase: .freeze, seconds: 5), "заморозке длительность раунда не нужна")
-        XCTAssertNil(reading(noRoundTime, 1008), "основному времени нужна")
+        XCTAssertEqual(reading(noRoundTime, 1000), ClockReading(phase: .freeze, seconds: 5), "the freeze time does not need the round length")
+        XCTAssertNil(reading(noRoundTime, 1008), "the main time does")
         var short = makeRound()
         short.gameTimes = [10_000, 12_500]
-        XCTAssertNil(reading(short, 1016), "массивы короче снимков")
+        XCTAssertNil(reading(short, 1016), "the arrays are shorter than the snapshots")
     }
 
     func testTextIsMinutesAndTwoDigitSeconds() {
@@ -102,7 +102,7 @@ final class GameClockTests: XCTestCase {
         XCTAssertEqual(ClockReading(phase: .bomb, seconds: 0).text, "0:00")
     }
 
-    // ---- чтение из JSON ---------------------------------------------------------------------------
+    // ---- reading from JSON ------------------------------------------------------------------------
 
     func testNewFieldsRoundTripAndOldJsonStillDecodes() throws {
         var round = makeRound(planted: true)
@@ -111,7 +111,7 @@ final class GameClockTests: XCTestCase {
         let data = try JSONEncoder().encode(round)
         XCTAssertEqual(try JSONDecoder().decode(Round.self, from: data), round)
 
-        // JSON старого разбора: тех же ключей нет.
+        // JSON of an old parsing: these keys are missing.
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         for key in ["gameTimes", "roundStarts", "roundTime"] { object[key] = nil }
         var bomb = try XCTUnwrap(object["bomb"] as? [String: Any])
@@ -126,6 +126,6 @@ final class GameClockTests: XCTestCase {
         XCTAssertNil(old.roundTime)
         XCTAssertNil(old.bomb.blowTime)
         XCTAssertTrue(old.tracks.allSatisfy { $0.clip == nil && $0.reserve == nil })
-        XCTAssertEqual(old.ticks, round.ticks, "остальное читается как раньше")
+        XCTAssertEqual(old.ticks, round.ticks, "the rest is read as before")
     }
 }

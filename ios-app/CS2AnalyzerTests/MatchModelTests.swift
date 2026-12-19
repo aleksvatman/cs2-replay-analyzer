@@ -10,8 +10,8 @@ final class MatchModelTests: XCTestCase {
         return try MatchModel.decode(from: json)
     }
 
-    /// Тест на эталоне парсера (`samples/test_demo.expected.json.gz`): декодирование не
-    /// падает и верхнеуровневые инварианты формата (`docs/format.md`) держатся.
+    /// Test on the parser's reference (`samples/test_demo.expected.json.gz`): decoding does not
+    /// fail and the top-level invariants of the format (`docs/format.md`) hold.
     func testDecodesReferenceMatch() throws {
         let match = try loadMatch(resource: "test_demo.expected")
 
@@ -44,8 +44,8 @@ final class MatchModelTests: XCTestCase {
         }
     }
 
-    /// Декодирование бомбы, гранат, событий и статистики на раунде, где всё это есть
-    /// (установка бомбы, убийства, граната с областью дыма/огня).
+    /// Decodes the bomb, grenades, events and statistics in a round that has all of them
+    /// (bomb plant, kills, a grenade with a smoke/fire area).
     func testDecodesRoundDetails() throws {
         let match = try loadMatch(resource: "test_demo.expected")
         let plantedRound = try XCTUnwrap(match.rounds.first { $0.bomb.plantTick != nil })
@@ -62,7 +62,7 @@ final class MatchModelTests: XCTestCase {
         }
     }
 
-    /// `schemaVersion`, отличный от поддерживаемого, должен быть отклонён, а не тихо принят.
+    /// A `schemaVersion` other than the supported one must be rejected, not silently accepted.
     func testRejectsUnsupportedSchemaVersion() {
         let json = """
         {"schemaVersion":2,"map":"de_dust2","tickRate":64,"players":[],"weapons":[],"rounds":[],"stats":{"perPlayer":[]}}
@@ -70,18 +70,18 @@ final class MatchModelTests: XCTestCase {
 
         XCTAssertThrowsError(try MatchModel.decode(from: json)) { error in
             guard case MatchModelError.unsupportedSchemaVersion(let version) = error else {
-                XCTFail("неожиданная ошибка: \(error)")
+                XCTFail("unexpected error: \(error)")
                 return
             }
             XCTAssertEqual(version, 2)
         }
     }
 
-    /// Замер времени и памяти декодирования полного матча (этап I1): полный JSON
-    /// (`samples/natus-vincere-vs-falcons-m1-ancient.dem`, 410 МБ демка, разобрана заранее
-    /// командой `parse` из `CLAUDE.md`) не хранится в `samples/`, только сжатый результат
-    /// в ресурсах теста. Числа печатаются в лог теста, а не пишутся в `docs/measurements.md`
-    /// (этот файл принадлежит парсеру/серверу).
+    /// Measures the time and memory of decoding a full match (stage I1): the full JSON
+    /// (`samples/natus-vincere-vs-falcons-m1-ancient.dem`, a 410 MB demo parsed beforehand
+    /// with the `parse` command from `CLAUDE.md`) is not in `samples/`, only the compressed result
+    /// is in the test resources. The numbers are printed to the test log, not to `docs/measurements.md`
+    /// (that file belongs to the parser/server).
     func testDecodeFullMatchPerformanceAndMemory() throws {
         let bundle = Bundle(for: Self.self)
         let url = try XCTUnwrap(bundle.url(forResource: "full_match", withExtension: "json.gz"))
@@ -97,13 +97,13 @@ final class MatchModelTests: XCTestCase {
         XCTAssertFalse(match.rounds.isEmpty)
         let deltaMB = Double(memoryAfter - memoryBefore) / 1_048_576
         let jsonMB = Double(json.count) / 1_048_576
-        let line = "[I1] decode полного матча: JSON \(String(format: "%.1f", jsonMB)) МБ, "
-            + "раундов \(match.rounds.count), время \(String(format: "%.2f", elapsed)) с, "
-            + "память +\(String(format: "%.1f", deltaMB)) МБ (resident), "
-            + "итого resident \(String(format: "%.1f", Double(memoryAfter) / 1_048_576)) МБ"
+        let line = "[I1] decoding a full match: JSON \(String(format: "%.1f", jsonMB)) MB, "
+            + "rounds \(match.rounds.count), time \(String(format: "%.2f", elapsed)) s, "
+            + "memory +\(String(format: "%.1f", deltaMB)) MB (resident), "
+            + "total resident \(String(format: "%.1f", Double(memoryAfter) / 1_048_576)) MB"
         print(line)
-        // На симуляторе `print` не всегда долетает до лога xcodebuild; дублируем в файл,
-        // чтобы забрать число снаружи после прогона (замер ad hoc, не часть CI).
+        // On the simulator `print` does not always reach the xcodebuild log; it is copied to a file
+        // to get the number after the run (an ad hoc measurement, not a part of CI).
         try? line.write(
             toFile: NSTemporaryDirectory() + "cs2_decode_measurement.txt",
             atomically: true, encoding: .utf8

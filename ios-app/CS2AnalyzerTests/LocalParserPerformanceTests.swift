@@ -1,24 +1,24 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Замеры времени и памяти разбора через `ios-bridge` на устройстве (этап I10,
-/// `parser-doc.md` разд. 7 п. 10; `ipad-doc.md` разд. 10/14). Числа печатаются в лог теста,
-/// а не пишутся в `docs/measurements.md` напрямую — этот файл принадлежит парсеру/серверу
-/// (`ipad-doc.md` разд. 2), запись туда только с разрешения владельца.
+/// Measures the time and memory of parsing through `ios-bridge` on a device (stage I10,
+/// `parser-doc.md` sec. 7 item 10; `ipad-doc.md` sec. 10/14). The numbers are printed to the test log
+/// and not written to `docs/measurements.md` directly: that file belongs to the parser/server
+/// (`ipad-doc.md` sec. 2) and is changed only with the owner's permission.
 ///
-/// Обе демки не лежат в git — тесты пропускаются без них, как и остальные тесты на
-/// реальных демках в этом проекте.
+/// Neither demo is in git: the tests are skipped without them, like the other tests on
+/// real demos in this project.
 final class LocalParserPerformanceTests: XCTestCase {
-    /// На симуляторе процесс теста видит диск Mac напрямую, поэтому путь из `samples/`
-    /// репозитория просто существует. На реальном устройстве это не так — файл нужно
-    /// заранее положить в `Documents` приложения (например, `xcrun devicectl device copy to
-    /// --domain-type appDataContainer --domain-identifier com.avatman.cs2analyzer`), тест
-    /// проверяет оба места и пропускается, если не нашёл демку ни там, ни там.
+    /// On the simulator the test process sees the Mac's disk directly, so the path in `samples/`
+    /// of the repository simply exists. On a real device it does not: the file has to be
+    /// put into the app's `Documents` beforehand (for example, `xcrun devicectl device copy to
+    /// --domain-type appDataContainer --domain-identifier com.avatman.cs2analyzer`); the test
+    /// checks both places and is skipped if the demo is in neither.
     private func demoPath(fileName: String, repoRelative: String) -> String? {
         let hostPath = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // CS2AnalyzerTests
             .deletingLastPathComponent() // ios-app
-            .deletingLastPathComponent() // корень репозитория
+            .deletingLastPathComponent() // repository root
             .appendingPathComponent(repoRelative).path
         if FileManager.default.fileExists(atPath: hostPath) { return hostPath }
 
@@ -29,9 +29,9 @@ final class LocalParserPerformanceTests: XCTestCase {
 
     func testShortDemoTimeAndMemory() throws {
         guard let demoPath = demoPath(fileName: "test_demo.dem", repoRelative: "samples/test_demo.dem") else {
-            throw XCTSkip("test_demo.dem не найдена ни в samples/, ни в Documents приложения")
+            throw XCTSkip("test_demo.dem is neither in samples/ nor in the app's Documents")
         }
-        try measureParse(demoPath: demoPath, label: "короткая демка (58 МБ, de_mirage, 10 раундов)")
+        try measureParse(demoPath: demoPath, label: "short demo (58 MB, de_mirage, 10 rounds)")
     }
 
     func testFullMatchTimeAndMemory() throws {
@@ -39,9 +39,9 @@ final class LocalParserPerformanceTests: XCTestCase {
             fileName: "natus-vincere-vs-falcons-m1-ancient.dem",
             repoRelative: "samples/natus-vincere-vs-falcons-m1-ancient.dem"
         ) else {
-            throw XCTSkip("полный матч не найден ни в samples/, ни в Documents приложения")
+            throw XCTSkip("the full match is neither in samples/ nor in the app's Documents")
         }
-        try measureParse(demoPath: demoPath, label: "полный матч (410 МБ, de_ancient, 24 раунда)")
+        try measureParse(demoPath: demoPath, label: "full match (410 MB, de_ancient, 24 rounds)")
     }
 
     private func measureParse(demoPath: String, label: String) throws {
@@ -66,10 +66,10 @@ final class LocalParserPerformanceTests: XCTestCase {
 
         print("""
         [I10] \(label): \
-        время \(String(format: "%.1f", elapsed)) с, \
-        прирост resident \(String(format: "%.0f", footprintMB)) МБ, \
-        пиковый resident \(String(format: "%.0f", peakMB)) МБ, \
-        результат \(outputKB.map { String(format: "%.0f КБ", $0) } ?? "?")
+        time \(String(format: "%.1f", elapsed)) s, \
+        resident growth \(String(format: "%.0f", footprintMB)) MB, \
+        peak resident \(String(format: "%.0f", peakMB)) MB, \
+        result \(outputKB.map { String(format: "%.0f KB", $0) } ?? "?")
         """)
 
         XCTAssertTrue(FileManager.default.fileExists(atPath: outURL.path))

@@ -1,7 +1,7 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Выбор игроков на радаре (этап N8): правила без экрана.
+/// Player selection on the radar (stage N8): the rules without a screen.
 final class PlayerSelectionTests: XCTestCase {
     private let dim = RadarLayers.dimmedOpacity
 
@@ -19,7 +19,7 @@ final class PlayerSelectionTests: XCTestCase {
         XCTAssertEqual(selection.opacity(forPlayer: 3), 1)
         for other in [0, 1, 2, 4, 9] {
             XCTAssertFalse(selection.isSelected(other))
-            XCTAssertEqual(selection.opacity(forPlayer: other), dim, "игрок \(other)")
+            XCTAssertEqual(selection.opacity(forPlayer: other), dim, "player \(other)")
         }
     }
 
@@ -38,7 +38,7 @@ final class PlayerSelectionTests: XCTestCase {
         selection.toggle(3)
         XCTAssertFalse(selection.isSelected(3))
         XCTAssertTrue(selection.isSelected(7))
-        XCTAssertEqual(selection.opacity(forPlayer: 3), dim, "снят выбор, а выбранный остался: 3 приглушён")
+        XCTAssertEqual(selection.opacity(forPlayer: 3), dim, "deselected while another one is still selected: 3 is dimmed")
         XCTAssertTrue(selection.isActive)
     }
 
@@ -46,7 +46,7 @@ final class PlayerSelectionTests: XCTestCase {
         var selection = PlayerSelection()
         selection.toggle(2)
         selection.toggle(2)
-        XCTAssertFalse(selection.isActive, "кнопка сброса исчезает")
+        XCTAssertFalse(selection.isActive, "the clear button disappears")
         XCTAssertEqual(selection.opacity(forPlayer: 5), 1)
     }
 
@@ -57,13 +57,13 @@ final class PlayerSelectionTests: XCTestCase {
         XCTAssertFalse(selection.isActive)
         XCTAssertEqual(selection, PlayerSelection())
         XCTAssertEqual([1, 4, 8, 0].map(selection.opacity(forPlayer:)), [1, 1, 1, 1])
-        selection.clear() // пустой сброс безопасен
+        selection.clear() // an empty clear is safe
         XCTAssertFalse(selection.isActive)
     }
 
     func testAnyPlayerIndexCanBeSelectedIncludingDeadOnes() {
-        // Выбор не знает о здоровье: мёртвого игрока выбрать можно, приглушение в карточке и на радаре
-        // накладывается отдельно (меньшее из двух).
+        // The selection knows nothing about health: a dead player can be selected, the dimming in the card and on
+        // the radar is applied separately (the smaller of the two).
         var selection = PlayerSelection()
         selection.toggle(0)
         XCTAssertTrue(selection.isSelected(0))
