@@ -7,34 +7,34 @@ struct RoundSummaryView: View {
 
     var body: some View {
         List {
-            Section("Раунд \(round.number)") {
+            Section("Round \(round.number)") {
                 if let winner = round.winner {
-                    LabeledContent("Победитель", value: winner.label)
+                    LabeledContent("Winner", value: winner.label)
                 }
-                LabeledContent("Причина", value: RoundReason.description(round.reason))
-                LabeledContent("Тики", value: "\(round.startTick)...\(round.endTick)")
+                LabeledContent("Reason", value: RoundReason.description(round.reason))
+                LabeledContent("Ticks", value: "\(round.startTick)...\(round.endTick)")
                 if round.bomb.plantTick != nil {
-                    LabeledContent("Бомба", value: bombOutcome)
+                    LabeledContent("Bomb", value: bombOutcome)
                 }
-                NavigationLink("Повтор") {
+                NavigationLink("Replay") {
                     ReplayView(match: match, round: round)
                 }
             }
 
-            Section("Игроки") {
+            Section("Players") {
                 ForEach(playerRows, id: \.player.index) { row in
                     PlayerRoundRow(name: row.player.name, team: row.team, summary: row.summary)
                 }
             }
         }
-        .navigationTitle("Раунд \(round.number)")
+        .navigationTitle("Round \(round.number)")
     }
 
     private var bombOutcome: String {
         switch round.bomb.endType {
-        case .exploded: return "взорвана"
-        case .defused: return "разминирована"
-        case nil: return "установлена"
+        case .exploded: return "Exploded"
+        case .defused: return "Defused"
+        case nil: return "Planted"
         }
     }
 
@@ -66,7 +66,7 @@ private struct PlayerRoundRow: View {
         HStack {
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.headline)
-                Text("\(summary.kills)/\(summary.deaths)/\(summary.assists) · урон \(summary.damage)")
+                Text("\(summary.kills)/\(summary.deaths)/\(summary.assists) · damage \(summary.damage)")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

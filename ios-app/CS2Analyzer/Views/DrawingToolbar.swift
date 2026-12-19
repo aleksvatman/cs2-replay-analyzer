@@ -12,8 +12,8 @@ struct DrawingToggle: View {
             Image(systemName: isDrawing ? "pencil.tip.crop.circle.fill" : "pencil.tip.crop.circle")
         }
         .accessibilityIdentifier("replay-draw-toggle")
-        .accessibilityLabel("Рисование")
-        .accessibilityValue("Элементов: \(board.elements.count)")
+        .accessibilityLabel("Drawing")
+        .accessibilityValue("Elements: \(board.elements.count)")
         .accessibilityAddTraits(isDrawing ? .isSelected : [])
     }
 }
@@ -58,7 +58,7 @@ struct DrawingToolbar: View {
                     .drawingToolbarButton()
             }
             .accessibilityIdentifier("drawing-style")
-            .accessibilityLabel("Стиль линии")
+            .accessibilityLabel("Line style")
             .accessibilityValue(board.style.color.title)
             .popover(isPresented: $showStyle) {
                 DrawingStyleView(style: $board.style)
@@ -72,7 +72,7 @@ struct DrawingToolbar: View {
             }
             .disabled(!board.canUndo)
             .accessibilityIdentifier("drawing-undo")
-            .accessibilityLabel("Отменить действие")
+            .accessibilityLabel("Undo")
 
             Button {
                 board.clear()
@@ -81,7 +81,7 @@ struct DrawingToolbar: View {
             }
             .disabled(!board.canClear)
             .accessibilityIdentifier("drawing-clear")
-            .accessibilityLabel("Очистить всё")
+            .accessibilityLabel("Clear all")
         }
         // Без системных полей вокруг каждой кнопки: так палитра компактнее и помещается в портрете.
         .buttonStyle(.plain)
@@ -112,13 +112,13 @@ private struct EraserSettingsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Picker("Режим ластика", selection: $mode) {
+            Picker("Eraser mode", selection: $mode) {
                 ForEach(EraserMode.allCases) { Text($0.title).tag($0) }
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("drawing-eraser-mode")
             WidthSlider(
-                title: "Размер", value: $width, range: DrawingBoard.eraserWidthRange, identifier: "drawing-eraser-width"
+                title: "Size", value: $width, range: DrawingBoard.eraserWidthRange, identifier: "drawing-eraser-width"
             )
             Circle()
                 .stroke(.secondary, lineWidth: 1.5)
@@ -170,12 +170,12 @@ private struct DrawingStyleView: View {
             }
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Непрозрачность: \(Int((style.opacity * 100).rounded()))%").font(.caption)
+                Text("Opacity: \(Int((style.opacity * 100).rounded()))%").font(.caption)
                 Slider(value: $style.opacity, in: DrawingStyle.opacityRange)
                     .accessibilityIdentifier("drawing-opacity")
-                    .accessibilityLabel("Непрозрачность")
+                    .accessibilityLabel("Opacity")
             }
-            WidthSlider(title: "Толщина", value: $style.width, range: DrawingStyle.widthRange, identifier: "drawing-width")
+            WidthSlider(title: "Width", value: $style.width, range: DrawingStyle.widthRange, identifier: "drawing-width")
 
             // Образец линии текущим стилем.
             Capsule()
@@ -200,11 +200,11 @@ private extension DrawingTool {
 
     var title: String {
         switch self {
-        case .pen: return "Перо"
-        case .line: return "Прямая"
-        case .square: return "Квадрат"
-        case .circle: return "Круг"
-        case .eraser: return "Ластик"
+        case .pen: return "Pen"
+        case .line: return "Line"
+        case .square: return "Square"
+        case .circle: return "Circle"
+        case .eraser: return "Eraser"
         }
     }
 }
@@ -212,8 +212,8 @@ private extension DrawingTool {
 private extension EraserMode {
     var title: String {
         switch self {
-        case .partial: return "Под пальцем"
-        case .object: return "Объект целиком"
+        case .partial: return "Under finger"
+        case .object: return "Whole object"
         }
     }
 }

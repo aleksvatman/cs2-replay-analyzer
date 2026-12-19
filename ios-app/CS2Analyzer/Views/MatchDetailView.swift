@@ -6,20 +6,20 @@ struct MatchDetailView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Сводка") {
-                    LabeledContent("Карта", value: match.map)
-                    LabeledContent("Счёт", value: "\(match.score.t) : \(match.score.ct)")
-                    LabeledContent("Раундов", value: "\(match.rounds.count)")
-                    LabeledContent("Тиков в секунду", value: "\(match.tickRate)")
+                Section("Summary") {
+                    LabeledContent("Map", value: match.map)
+                    LabeledContent("Score", value: "\(match.score.t) : \(match.score.ct)")
+                    LabeledContent("Rounds", value: "\(match.rounds.count)")
+                    LabeledContent("Ticks per second", value: "\(match.tickRate)")
                 }
 
-                Section("Игроки") {
+                Section("Players") {
                     ForEach(match.stats.perPlayer.sorted(by: playerStatsOrder), id: \.player) { stats in
                         PlayerStatsRow(name: match.playerName(stats.player) ?? "#\(stats.player)", stats: stats)
                     }
                 }
 
-                Section("Раунды") {
+                Section("Rounds") {
                     ForEach(match.rounds, id: \.number) { round in
                         NavigationLink(value: round.number) {
                             RoundRow(round: round)
@@ -72,7 +72,7 @@ private struct RoundRow: View {
 
     var body: some View {
         HStack {
-            Text("Раунд \(round.number)")
+            Text("Round \(round.number)")
             Spacer()
             if let winner = round.winner {
                 Text(winner.label)

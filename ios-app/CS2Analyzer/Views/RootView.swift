@@ -27,9 +27,9 @@ struct RootView: View {
                 MatchDetailView(match: match)
             } else {
                 ContentUnavailableView(
-                    "Выберите матч",
+                    "Select a match",
                     systemImage: "scope",
-                    description: Text("Здесь появятся сводка и повтор раунда.")
+                    description: Text("The summary and round replays will appear here.")
                 )
             }
         }

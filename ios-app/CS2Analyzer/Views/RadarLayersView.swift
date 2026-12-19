@@ -6,16 +6,16 @@ struct RadarLayersView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Слои").font(.headline)
-            Toggle("Панели команд", isOn: $layers.panels).accessibilityIdentifier("layer-panels")
-            Toggle("Подписи игроков", isOn: $layers.labels).accessibilityIdentifier("layer-labels")
-            Toggle("Гранаты", isOn: $layers.grenades).accessibilityIdentifier("layer-grenades")
-            Toggle("Бомба", isOn: $layers.bomb).accessibilityIdentifier("layer-bomb")
-            Toggle("Линии убийств", isOn: $layers.kills).accessibilityIdentifier("layer-kills")
+            Text("Layers").font(.headline)
+            Toggle("Team panels", isOn: $layers.panels).accessibilityIdentifier("layer-panels")
+            Toggle("Player labels", isOn: $layers.labels).accessibilityIdentifier("layer-labels")
+            Toggle("Grenades", isOn: $layers.grenades).accessibilityIdentifier("layer-grenades")
+            Toggle("Bomb", isOn: $layers.bomb).accessibilityIdentifier("layer-bomb")
+            Toggle("Kill lines", isOn: $layers.kills).accessibilityIdentifier("layer-kills")
             Divider()
-            Text("Выделить команду").font(.subheadline.bold())
-            Picker("Команда", selection: $layers.team) {
-                Text("Все").tag(TeamFilter.all)
+            Text("Highlight team").font(.subheadline.bold())
+            Picker("Team", selection: $layers.team) {
+                Text("All").tag(TeamFilter.all)
                 Text("CT").tag(TeamFilter.ct)
                 Text("T").tag(TeamFilter.t)
             }

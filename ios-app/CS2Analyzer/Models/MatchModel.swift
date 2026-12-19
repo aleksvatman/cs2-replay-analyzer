@@ -9,7 +9,7 @@ enum MatchModelError: Error, LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedSchemaVersion(let version):
-            return "Неподдерживаемая версия формата: \(version) (ожидалась 1)"
+            return "Unsupported format version: \(version) (expected 1)"
         }
     }
 }

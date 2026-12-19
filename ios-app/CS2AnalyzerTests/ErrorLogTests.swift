@@ -55,7 +55,7 @@ final class ErrorLogTests: XCTestCase {
         let redacted = ErrorLog.redactingPaths(message)
 
         XCTAssertFalse(redacted.contains("/Users/someone"))
-        XCTAssertTrue(redacted.contains("<путь скрыт>"))
+        XCTAssertTrue(redacted.contains("<path hidden>"))
     }
 
     func testLeavesOrdinaryTextUntouched() {

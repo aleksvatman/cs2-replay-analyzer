@@ -8,9 +8,9 @@ enum GzipError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notGzip: return "Не gzip (нет сигнатуры 1f 8b)"
-        case .truncated: return "Файл gzip оборван"
-        case .decompressionFailed: return "Не удалось распаковать gzip"
+        case .notGzip: return "Not a gzip file (missing 1f 8b signature)"
+        case .truncated: return "The gzip file is truncated"
+        case .decompressionFailed: return "Could not decompress gzip"
         }
     }
 }

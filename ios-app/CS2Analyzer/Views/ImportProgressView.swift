@@ -19,23 +19,23 @@ struct ImportProgressView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("\(stageLabel(progress.stage)), \(progress.percent)%")
-                Button("Отменить", role: .cancel, action: onCancel)
+                Button("Cancel", role: .cancel, action: onCancel)
                     .buttonStyle(.bordered)
             case .cancelling:
                 ProgressView {
-                    Text("Отмена…")
+                    Text("Cancelling…")
                 }
-                .accessibilityLabel("Отмена разбора")
-                Button("Отменить", role: .cancel, action: onCancel)
+                .accessibilityLabel("Cancelling parsing")
+                Button("Cancel", role: .cancel, action: onCancel)
                     .buttonStyle(.bordered)
                     .disabled(true)
             case .failed(let message):
                 ContentUnavailableView {
-                    Label("Не удалось разобрать демку", systemImage: "exclamationmark.triangle")
+                    Label("Could not parse the demo", systemImage: "exclamationmark.triangle")
                 } description: {
                     Text(message)
                 }
-                Button("Закрыть", action: onDismissError)
+                Button("Close", action: onDismissError)
             }
         }
         .padding()
@@ -44,11 +44,11 @@ struct ImportProgressView: View {
 
     private func stageLabel(_ stage: ParseStage) -> String {
         switch stage {
-        case .events: return "Заголовок и события…"
-        case .players: return "Позиции игроков…"
-        case .grenades: return "Гранаты…"
-        case .assemble: return "Сборка результата…"
-        case .done: return "Готово"
+        case .events: return "Header and events…"
+        case .players: return "Player positions…"
+        case .grenades: return "Grenades…"
+        case .assemble: return "Assembling the result…"
+        case .done: return "Done"
         }
     }
 }
@@ -62,5 +62,5 @@ struct ImportProgressView: View {
 }
 
 #Preview {
-    ImportProgressView(state: .failed("демо повреждена"), onCancel: {}, onDismissError: {})
+    ImportProgressView(state: .failed("the demo is corrupted"), onCancel: {}, onDismissError: {})
 }

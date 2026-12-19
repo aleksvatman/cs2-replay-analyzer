@@ -13,14 +13,14 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Кэш матчей") {
-                    LabeledContent("Сейчас занимает", value: formattedSize(library.cacheSizeBytes))
-                    Picker("Максимальный размер", selection: maxCacheBinding) {
+                Section("Match cache") {
+                    LabeledContent("Currently used", value: formattedSize(library.cacheSizeBytes))
+                    Picker("Maximum size", selection: maxCacheBinding) {
                         ForEach(AppSettings.cacheSizeOptionsMB, id: \.self) { megabytes in
                             Text(formattedSize(megabytes * 1_048_576)).tag(megabytes * 1_048_576)
                         }
                     }
-                    Button("Очистить кэш", role: .destructive) {
+                    Button("Clear cache", role: .destructive) {
                         for item in cachedItems {
                             library.deleteCached(id: item.id)
                         }
@@ -29,9 +29,9 @@ struct SettingsView: View {
                 }
 
                 if !cachedItems.isEmpty {
-                    Section("Разобранные на устройстве матчи") {
+                    Section("Matches parsed on this device") {
                         ForEach(cachedItems) { item in
-                            Text("\(item.map) · \(item.roundsCount) раундов")
+                            Text("\(item.map) · \(item.roundsCount) rounds")
                         }
                         .onDelete { offsets in
                             for index in offsets {
@@ -41,16 +41,16 @@ struct SettingsView: View {
                     }
                 }
 
-                Section("Диагностика") {
-                    LabeledContent("Версия приложения", value: appVersion)
-                    LabeledContent("Версия формата", value: "\(supportedSchemaVersion)")
-                    LabeledContent("Версия ios-bridge", value: LocalParser.bridgeVersion)
-                    Button(copiedErrorLog ? "Журнал скопирован" : "Скопировать журнал ошибок") {
+                Section("Diagnostics") {
+                    LabeledContent("App version", value: appVersion)
+                    LabeledContent("Format version", value: "\(supportedSchemaVersion)")
+                    LabeledContent("ios-bridge version", value: LocalParser.bridgeVersion)
+                    Button(copiedErrorLog ? "Log copied" : "Copy error log") {
                         copyErrorLog()
                     }
                 }
             }
-            .navigationTitle("Настройки")
+            .navigationTitle("Settings")
         }
     }
 
@@ -84,7 +84,7 @@ struct SettingsView: View {
 
     private func copyErrorLog() {
         let text = ErrorLog.shared.formattedForCopying()
-        UIPasteboard.general.string = text.isEmpty ? "Журнал пуст." : text
+        UIPasteboard.general.string = text.isEmpty ? "The log is empty." : text
         copiedErrorLog = true
     }
 }

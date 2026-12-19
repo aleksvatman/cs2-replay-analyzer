@@ -87,19 +87,19 @@ struct ReplayView: View {
                     }
                 } else {
                     ContentUnavailableView(
-                        "Нет картинки радара",
+                        "No radar image",
                         systemImage: "photo",
                         description: Text(
-                            "Калибровка для \(match.map) есть, картинки \(calibration.image) нет — "
-                            + "см. Resources/Maps/README.md."
+                            "\(match.map) has a calibration, but the image \(calibration.image) is missing. "
+                            + "See Resources/Maps/README.md."
                         )
                     )
                 }
             } else {
                 ContentUnavailableView(
-                    "Нет калибровки радара",
+                    "No radar calibration",
                     systemImage: "map",
-                    description: Text("Для карты \(match.map) пока нет файла калибровки.")
+                    description: Text("There is no calibration file for \(match.map) yet.")
                 )
             }
         }
@@ -121,7 +121,7 @@ struct ReplayView: View {
                     Button {
                         selection.clear()
                     } label: {
-                        Label("Отменить выделение", systemImage: "person.crop.circle.badge.xmark")
+                        Label("Clear selection", systemImage: "person.crop.circle.badge.xmark")
                     }
                     .accessibilityIdentifier("replay-clear-selection")
                 }
@@ -133,7 +133,7 @@ struct ReplayView: View {
                     Image(systemName: "square.3.layers.3d")
                 }
                 .accessibilityIdentifier("replay-layers-toggle")
-                .accessibilityLabel("Слои")
+                .accessibilityLabel("Layers")
                 .popover(isPresented: $showLayers) {
                     RadarLayersView(layers: $layers)
                         .presentationCompactAdaptation(.popover)
@@ -146,7 +146,7 @@ struct ReplayView: View {
                     Image(systemName: "list.bullet.circle")
                 }
                 .accessibilityIdentifier("replay-legend-toggle")
-                .accessibilityLabel("Обозначения")
+                .accessibilityLabel("Legend")
             }
         }
         .background { EdgeSwipeBlocker(isBlocking: isDrawing).accessibilityHidden(true) }
@@ -230,7 +230,7 @@ struct ReplayView: View {
                   RoundSnapshot.isAlive(playerIndex: player.index, atTick: clock.tick, in: round) else { continue }
             if team == .t { aliveT += 1 } else { aliveCT += 1 }
         }
-        return "Радар, тик \(clock.tick) из \(round.endTick). Живых T: \(aliveT), живых CT: \(aliveCT)."
+        return "Radar, tick \(clock.tick) of \(round.endTick). T alive: \(aliveT), CT alive: \(aliveCT)."
     }
 
     private func draw(context: GraphicsContext, calibration: RadarCalibration, side: CGFloat) {
@@ -481,9 +481,9 @@ struct ReplayView: View {
                 }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("replay-play-pause")
-                .accessibilityLabel(clock.isPlaying ? "Пауза" : "Воспроизвести")
+                .accessibilityLabel(clock.isPlaying ? "Pause" : "Play")
 
-                Picker("Скорость", selection: Binding(get: { clock.speed }, set: { clock.speed = $0 })) {
+                Picker("Speed", selection: Binding(get: { clock.speed }, set: { clock.speed = $0 })) {
                     ForEach(ReplayClock.Speed.allCases) { speed in
                         Text(speed.label).tag(speed)
                     }
@@ -564,9 +564,9 @@ struct ReplayView: View {
 
     private func timerAccessibilityLabel(_ reading: ClockReading) -> String {
         switch reading.phase {
-        case .freeze: return "Заморозка, \(reading.text)"
-        case .live: return "До конца раунда \(reading.text)"
-        case .bomb: return "До взрыва бомбы \(reading.text)"
+        case .freeze: return "Freeze time, \(reading.text)"
+        case .live: return "Time left in round \(reading.text)"
+        case .bomb: return "Time to bomb explosion \(reading.text)"
         }
     }
 
@@ -608,8 +608,8 @@ struct ReplayView: View {
 
     private func killAccessibilityLabel(_ kill: Kill) -> String {
         let weapon = WeaponNames.displayName(kill.weapon(in: match))
-        let headshot = kill.flags & Kill.headshot != 0 ? ", в голову" : ""
-        return "\(playerName(kill.killer)) убил \(playerName(kill.victim)) из \(weapon)\(headshot)"
+        let headshot = kill.flags & Kill.headshot != 0 ? ", headshot" : ""
+        return "\(playerName(kill.killer)) killed \(playerName(kill.victim)) with \(weapon)\(headshot)"
     }
 
     /// Цвет команды игрока в этом раунде (как у точки на радаре); `nil` (мир, нет данных
@@ -653,41 +653,41 @@ struct ReplayView: View {
 
     private var playerLegendRows: [LegendRow] {
         [
-            LegendRow(swatch: legendDot(.orange), text: "Игрок, T"),
-            LegendRow(swatch: legendDot(.blue), text: "Игрок, CT"),
-            LegendRow(swatch: legendIcon("circle.dashed"), text: "Тусклая точка — мёртв"),
-            LegendRow(swatch: legendLine(.orange), text: "Линия от точки — направление взгляда"),
-            LegendRow(swatch: legendIcon("circle.circle"), text: "Жёлтое кольцо — ослеплён"),
-            LegendRow(swatch: legendLine(.red, dashed: true), text: "Линия — убийство (затухает)"),
-            LegendRow(swatch: legendIcon(WeaponNames.Icon.gun.rawValue), text: "Убийство из оружия"),
-            LegendRow(swatch: legendIcon("staroflife.fill"), text: "Хедшот"),
+            LegendRow(swatch: legendDot(.orange), text: "Player, T"),
+            LegendRow(swatch: legendDot(.blue), text: "Player, CT"),
+            LegendRow(swatch: legendIcon("circle.dashed"), text: "Dim dot: dead"),
+            LegendRow(swatch: legendLine(.orange), text: "Line from a dot: view direction"),
+            LegendRow(swatch: legendIcon("circle.circle"), text: "Yellow ring: flashed"),
+            LegendRow(swatch: legendLine(.red, dashed: true), text: "Line: kill (fades out)"),
+            LegendRow(swatch: legendIcon(WeaponNames.Icon.gun.rawValue), text: "Weapon kill"),
+            LegendRow(swatch: legendIcon("staroflife.fill"), text: "Headshot"),
         ]
     }
 
     private var grenadeLegendRows: [LegendRow] {
         [
-            LegendRow(swatch: legendDot(.red), text: "Бомба (квадрат)"),
-            LegendRow(swatch: legendDot(.gray), text: "Дымовая граната / область дыма"),
-            LegendRow(swatch: legendDot(.red), text: "HE-граната"),
-            LegendRow(swatch: legendDot(.yellow), text: "Флешбанг"),
-            LegendRow(swatch: legendDot(.orange), text: "Молотов/зажигательная, область огня"),
-            LegendRow(swatch: legendDot(.purple), text: "Муляж (decoy)"),
+            LegendRow(swatch: legendDot(.red), text: "Bomb (square)"),
+            LegendRow(swatch: legendDot(.gray), text: "Smoke grenade / smoke area"),
+            LegendRow(swatch: legendDot(.red), text: "HE Grenade"),
+            LegendRow(swatch: legendDot(.yellow), text: "Flashbang"),
+            LegendRow(swatch: legendDot(.orange), text: "Molotov / incendiary, fire area"),
+            LegendRow(swatch: legendDot(.purple), text: "Decoy"),
         ]
     }
 
     private var timelineLegendRows: [LegendRow] {
         [
-            LegendRow(swatch: legendDot(.red), text: "Убийство"),
-            LegendRow(swatch: legendDot(.green), text: "Конец заморозки"),
-            LegendRow(swatch: legendDot(.yellow), text: "Установка бомбы"),
-            LegendRow(swatch: legendDot(.blue), text: "Разминирование"),
+            LegendRow(swatch: legendDot(.red), text: "Kill"),
+            LegendRow(swatch: legendDot(.green), text: "End of freeze time"),
+            LegendRow(swatch: legendDot(.yellow), text: "Bomb planted"),
+            LegendRow(swatch: legendDot(.blue), text: "Bomb defused"),
         ]
     }
 
     private var legend: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Обозначения").font(.title3.bold())
+                Text("Legend").font(.title3.bold())
                 ForEach(playerLegendRows) { row in
                     HStack(spacing: 8) {
                         row.swatch
@@ -695,7 +695,7 @@ struct ReplayView: View {
                     }
                 }
                 Divider()
-                Text("Гранаты и бомба").font(.subheadline.bold())
+                Text("Grenades and bomb").font(.subheadline.bold())
                 ForEach(grenadeLegendRows) { row in
                     HStack(spacing: 8) {
                         row.swatch
@@ -703,7 +703,7 @@ struct ReplayView: View {
                     }
                 }
                 Divider()
-                Text("Отметки на таймлайне").font(.subheadline.bold())
+                Text("Timeline marks").font(.subheadline.bold())
                 ForEach(timelineLegendRows) { row in
                     HStack(spacing: 8) {
                         row.swatch
@@ -717,7 +717,7 @@ struct ReplayView: View {
 
     private func playerName(_ index: Int) -> String {
         guard index >= 0, let player = match.players.first(where: { $0.index == index }) else {
-            return "мир"
+            return "world"
         }
         return player.name
     }

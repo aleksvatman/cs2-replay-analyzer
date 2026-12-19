@@ -62,7 +62,7 @@ final class ImportCoordinator {
         } catch {
             let message = error.localizedDescription
             state = .failed(message)
-            errorLog.append("Импорт демки: \(message)")
+            errorLog.append("Demo import: \(message)")
             return nil
         }
     }
@@ -77,7 +77,7 @@ final class ImportCoordinator {
     func reportPickerFailure(_ error: Error) {
         let message = error.localizedDescription
         state = .failed(message)
-        errorLog.append("Выбор файла: \(message)")
+        errorLog.append("File picker: \(message)")
     }
 
     func dismissError() {
