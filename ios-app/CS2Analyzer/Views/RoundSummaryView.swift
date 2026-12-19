@@ -12,7 +12,6 @@ struct RoundSummaryView: View {
                     LabeledContent("Winner", value: winner.label)
                 }
                 LabeledContent("Reason", value: RoundReason.description(round.reason))
-                LabeledContent("Ticks", value: "\(round.startTick)...\(round.endTick)")
                 if round.bomb.plantTick != nil {
                     LabeledContent("Bomb", value: bombOutcome)
                 }
@@ -21,10 +20,8 @@ struct RoundSummaryView: View {
                 }
             }
 
-            Section("Players") {
-                ForEach(playerRows, id: \.player.index) { row in
-                    PlayerRoundRow(name: row.player.name, team: row.team, summary: row.summary)
-                }
+            ForEach(Scoreboard.round(round, in: match)) { table in
+                Section { ScoreboardView(table: table) }
             }
         }
         .navigationTitle("Round \(round.number)")
@@ -36,50 +33,5 @@ struct RoundSummaryView: View {
         case .defused: return "Defused"
         case nil: return "Planted"
         }
-    }
-
-    private struct Row {
-        let player: Player
-        let team: Team?
-        let summary: PlayerRound
-    }
-
-    private var playerRows: [Row] {
-        match.players.map { player in
-            let team = round.teams.indices.contains(player.index) ? round.teams[player.index] : nil
-            let summary = round.summary.indices.contains(player.index)
-                ? round.summary[player.index]
-                : PlayerRound()
-            return Row(player: player, team: team, summary: summary)
-        }
-        .filter { $0.team != nil }
-        .sorted { ($0.team?.label ?? "") < ($1.team?.label ?? "") }
-    }
-}
-
-private struct PlayerRoundRow: View {
-    let name: String
-    let team: Team?
-    let summary: PlayerRound
-
-    var body: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(name).font(.headline)
-                Text("\(summary.kills)/\(summary.deaths)/\(summary.assists) · damage \(summary.damage)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            if summary.kast {
-                Text("KAST")
-                    .font(.caption2.bold())
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.green.opacity(0.25))
-                    .clipShape(Capsule())
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

@@ -42,6 +42,35 @@ final class ReplayUITests: XCTestCase {
         }
     }
 
+    /// Map and round screens: two team tables with every player on one line, and no ticks.
+    func testTeamTablesOnTheMapAndRoundScreens() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_ancient")
+        let rows = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'scoreboard-row-'"))
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 5))
+        attach(app, name: "map-info")
+        XCTAssertEqual(rows.count, 10)
+        XCTAssertEqual(rows.element(boundBy: 0).label, "w0nderful")
+        XCTAssertTrue((rows.element(boundBy: 0).value as? String ?? "").contains("kills and headshots 27 (7)"))
+        XCTAssertTrue(app.staticTexts["Started as T"].exists)
+        XCTAssertTrue(app.staticTexts["Started as CT"].exists)
+        XCTAssertFalse(app.staticTexts["Ticks per second"].exists)
+
+        tapRow(app, startingWith: "Round 17,", scrollableDetailPane: true)
+        XCTAssertTrue(app.staticTexts["Winner"].waitForExistence(timeout: 3))
+        attach(app, name: "round-info")
+        XCTAssertEqual(rows.count, 10)
+        XCTAssertFalse(app.staticTexts["Ticks"].exists)
+        let niko = rows.matching(NSPredicate(format: "label == 'NiKo'")).firstMatch
+        XCTAssertTrue((niko.value as? String ?? "").contains("clutches won 1v3"))
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        attach(app, name: "round-info-landscape")
+    }
+
     /// Every screen is in English whatever the device language is: no Cyrillic label except player names.
     func testInterfaceHasNoRussianText() throws {
         let app = XCUIApplication()
