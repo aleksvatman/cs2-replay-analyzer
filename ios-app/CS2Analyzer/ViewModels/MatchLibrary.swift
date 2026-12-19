@@ -5,16 +5,29 @@ import Observation
 /// на устройстве и закэшированные в `MatchStore` (этап I9). Источник скрыт за этим классом —
 /// остальной код про `MatchStore`/подложенные файлы ничего не знает, только про `items` и
 /// `match(for:)`.
+///
+/// The initializer reads nothing: the samples take seconds to decode on an old iPad, so `load()` does it in
+/// the background while the interface shows a loading indicator.
 @Observable
 final class MatchLibrary {
     private(set) var items: [MatchSummary] = []
     /// Ошибки загрузки отдельных подложенных матчей (не должны случаться при обычной
     /// сборке — список фиксирован, — но сбой одного файла не должен прятать остальные).
     private(set) var loadErrors: [String] = []
+    /// `true` from the start until `load()` has finished.
+    private(set) var isLoading = true
 
-    private var matchesById: [String: MatchModel] = [:]
+    private var samples = Samples()
+    /// Cached matches opened since the list was last refreshed.
+    private var openedMatches: [String: MatchModel] = [:]
     private let store: MatchStore
     private let settings: AppSettings
+
+    private struct Samples {
+        var items: [MatchSummary] = []
+        var errors: [String] = []
+        var matches: [String: MatchModel] = [:]
+    }
 
     private struct Entry {
         let id: String
@@ -29,7 +42,17 @@ final class MatchLibrary {
     init(store: MatchStore = MatchStore(), settings: AppSettings = AppSettings()) {
         self.store = store
         self.settings = settings
-        reload()
+    }
+
+    /// Loads the list in the background. Called once at launch; a demo imported meanwhile is not lost, the
+    /// cache is read again at the end.
+    @MainActor
+    func load() async {
+        guard isLoading else { return }
+        samples = await Task.detached(priority: .userInitiated) { Self.loadSamples() }.value
+        loadErrors = samples.errors
+        isLoading = false
+        refreshCached()
     }
 
     /// Суммарный размер кэша в байтах, для экрана настроек.
@@ -39,36 +62,44 @@ final class MatchLibrary {
     /// образцы (`sample-mirage`/`sample-ancient`): их в `store` просто нет.
     func deleteCached(id: String) {
         store.delete(id: id)
-        matchesById[id] = nil
-        reload()
+        refreshCached()
     }
 
     /// Подгоняет кэш под текущий лимит настроек прямо сейчас — после смены лимита в
     /// `SettingsView`, не дожидаясь следующего импорта.
     func enforceCacheLimit() {
         store.enforceSizeLimit(maxBytes: settings.maxCacheBytes)
-        reload()
+        refreshCached()
     }
 
-    func match(for id: String) -> MatchModel? {
-        if let match = matchesById[id] { return match }
-        guard let match = try? store.loadMatch(for: id) else { return nil }
-        matchesById[id] = match
-        store.touch(id: id)
+    /// The whole match, read from the cache in the background if it is not in memory yet.
+    @MainActor
+    func match(for id: String) async throws -> MatchModel {
+        if let match = samples.matches[id] ?? openedMatches[id] { return match }
+        let store = store
+        let match = try await Task.detached(priority: .userInitiated) {
+            let match = try store.loadMatch(for: id)
+            store.touch(id: id)
+            return match
+        }.value
+        openedMatches[id] = match
         return match
     }
 
-    func reload() {
-        var items: [MatchSummary] = []
-        var errors: [String] = []
-        var matchesById: [String: MatchModel] = [:]
+    /// Reads the list of cached matches again; the samples stay in memory and are not decoded twice.
+    private func refreshCached() {
+        openedMatches = [:]
+        items = samples.items + store.listMeta().map(\.summary)
+    }
 
-        for entry in Self.manifest {
+    private static func loadSamples() -> Samples {
+        var samples = Samples()
+        for entry in manifest {
             do {
-                let match = try Self.loadMatch(resource: entry.resource)
-                matchesById[entry.id] = match
+                let match = try loadMatch(resource: entry.resource)
+                samples.matches[entry.id] = match
                 let score = match.score
-                items.append(
+                samples.items.append(
                     MatchSummary(
                         id: entry.id,
                         map: match.map,
@@ -79,17 +110,10 @@ final class MatchLibrary {
                     )
                 )
             } catch {
-                errors.append("\(entry.resource): \(error.localizedDescription)")
+                samples.errors.append("\(entry.resource): \(error.localizedDescription)")
             }
         }
-
-        for meta in store.listMeta() {
-            items.append(meta.summary)
-        }
-
-        self.items = items
-        self.loadErrors = errors
-        self.matchesById = matchesById
+        return samples
     }
 
     private static func loadMatch(resource: String) throws -> MatchModel {
@@ -148,7 +172,7 @@ final class MatchLibrary {
             }
         }.value
 
-        await MainActor.run { reload() }
+        await MainActor.run { refreshCached() }
         return meta.summary
     }
 }

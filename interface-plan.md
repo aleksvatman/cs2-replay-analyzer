@@ -29,6 +29,6 @@ One stage is one branch and one PR; push, PR and merge only after the owner's "y
 
 - **U1. English interface** (`feature/english-ui`). Done.
 - **U2. Team scoreboard** (`feature/team-scoreboard`). Done.
-- **U3. Loading state** (`feature/loading-state`).
+- **U3. Loading state** (`feature/loading-state`). Done.
 - **U4. Comments and tests of `ios-app` in English** (`chore/english-code`).
 - **U5. Documents in English** (`docs/english`).
