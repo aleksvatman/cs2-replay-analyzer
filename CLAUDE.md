@@ -7,8 +7,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 All the documents, code comments and interface texts are in English (owner's decision, plan IV); the one exception is `docs/overview-uk.md`, an overview of the project in Ukrainian, which is not translated. The specification remains the source of truth:
 
 - `docs/parser-doc.md`: specification of the `parser-core` crate; `docs/format.md`: the current JSON format (what is implemented, what is planned).
-- `docs/archive/plan.md`: plan of the whole project (Axum server, `ios-bridge`, SwiftUI iPad app). The parser is only its first part.
-- `docs/server-doc.md`: server specification (API, parsing queue, storage, security, deployment, stages S1-S9). Implemented stages: S1 (skeleton: config, `/health`, errors, shutdown), S2 (`storage.rs`: match directory, `meta.json`, recovery after a restart), S3 (`POST /matches`: streaming upload to disk, deduplication), S4 (`jobs.rs`: parsing queue with limits, writing `match.json.gz`; the server depends on `parser-core` only as a library), S5 (`api/matches.rs`: list, status with progress, serving JSON with compression and `ETag`, deletion), S6 (`auth.rs`, `limits.rs`: `Authorization: Bearer` token, rate limit, limits on uploads and on the number of matches), S7 (tests of a restart and of serving a real demo, `server/scripts/load-test.sh`, server measurements in `docs/measurements.md`), S8 (`retention.rs`: cleanup by `RETENTION_DAYS`; `POST /matches/{id}/reparse`) and S9 (deployment: `Dockerfile`, `deploy/` with Compose, Caddy and instructions, `server healthcheck`). `docs/ipad-doc.md`: specification of the iPad app and the `ios-bridge` bridge (models, radar, replay, network, cache, local parsing, stages I0-I10); the app itself is in `ios-app/`, its later plans are `docs/archive/next-plan.md`, `docs/archive/drawing-plan.md` and `docs/archive/interface-plan.md`. demoparser2 (the crates `parser` and `csgoproto`) is in the repository in `third_party/demoparser/` (README there: source commit, differences from the original, how to update); the protobuf code `csgoproto/src/protobuf.rs` is committed, `build.rs` is removed, the build needs no network; start with `cargo run -p server`, tests with `cargo test -p server`.
+- `docs/archive/plan.md`: the original plan of the whole project, kept for history.
+- `docs/ipad-doc.md`: specification of the iPad app and the `ios-bridge` bridge (models, radar, replay, cache, local parsing, stages I0-I10); the app itself is in `ios-app/`, its later plans are `docs/archive/next-plan.md`, `docs/archive/drawing-plan.md` and `docs/archive/interface-plan.md`. demoparser2 (the crates `parser` and `csgoproto`) is in the repository in `third_party/demoparser/` (README there: source commit, differences from the original, how to update); the protobuf code `csgoproto/src/protobuf.rs` is committed, `build.rs` is removed, the build needs no network.
+
+There is no server and no network code: the app parses demos only on the device. The server that used to be in the repository was removed by the owner's decision (2026-12-19).
 
 Implemented in `parser-core` (stages 1-9): header, players, rounds, snapshots every 4 ticks, economy, `tickRate` inference, events (kills, damage, blinds) and the bomb, including a dropped one, grenades with trajectories and smoke/fire areas, player statistics (`stats.rs`). Measurements: `docs/measurements.md`. Left by `docs/parser-doc.md` sec. 7: a check on a full match and memory/time on an iPad (stage 10).
 
@@ -24,13 +26,13 @@ Before every push of a branch for a PR, update `docs/summary.md` (the current st
 
 Finished plans and research are in `docs/archive/` and are not updated. The rules for unit tests (`docs/archive/next-plan.md`, sec. 7) stay in force.
 
-Work on the server (`server/`) must not change `parser-core/`, `samples/`, `docs/format.md` and `docs/measurements.md`. If a parser change is really needed, first describe to the owner what to change and why, and wait for confirmation; without it do not touch the parser. Before a commit check that `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty.
+Do not change `parser-core/`, `samples/`, `docs/format.md` and `docs/measurements.md` without the owner's confirmation: first describe what to change and why, and wait. Before a commit check that `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty.
 
-## Architecture (planned)
+## Architecture
 
-`parser-core` is a Rust library: `.dem` → compact JSON for a 2D replay. The same code must build for the server and for iOS (a static library through `ios-bridge`), so:
+`parser-core` is a Rust library: `.dem` → compact JSON for a 2D replay. The same code must build for a Mac (tests) and for iOS (a static library through `ios-bridge`), so:
 
-- no dependencies on Axum, Tokio, the network or platform code; only `parser` (the demoparser2 core), `serde`, `serde_json`;
+- no dependencies on async runtimes, the network or platform code; only `parser` (the demoparser2 core), `serde`, `serde_json`;
 - the API is synchronous (CPU-heavy); the caller chooses the thread. Public: `parse_file(path, progress)`, `parse_bytes(&[u8], progress)`, `to_json`, `write_json`, `parse_file_to_json`; `progress: Option<&mut dyn FnMut(Progress)>` is called at step boundaries (the core gives no hook inside a pass). Junk input gives `Err`: the signature `PBDEMS2\0` is checked, panics of the core are caught with `catch_unwind`, so embedding code (`ios-bridge`) must not be built with `panic = "abort"`;
 - the demoparser2 core takes `&[u8]`, so there is no streaming: the file is read through mmap. Whether the memory is enough on iPad 7 (3 GB) is to be checked in stage 9. The core does not collect events and entity state in one pass, so `parse` reads the demo three times (events and roster, player ticks, projectiles).
 - property names for the tick pass are translated with `parser::maps::FRIENDLY_NAMES_MAPPING`; read steamid as `u64` (`f64` loses precision).

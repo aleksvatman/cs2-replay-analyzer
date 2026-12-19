@@ -1,6 +1,6 @@
 # JSON format (schemaVersion 1)
 
-The contract between `parser-core`, the server and the app. The source of truth in the code: `parser-core/src/models.rs`. Any incompatible format change raises `schemaVersion`.
+The contract between `parser-core` and the app. The source of truth in the code: `parser-core/src/models.rs`. Any incompatible format change raises `schemaVersion`.
 
 Serialization: `parser_core::to_json` / `write_json` give compact JSON (no spaces), keys in `camelCase`, tuples (`kills`, `damage`, `blinds`, `inventory`, `weapon`) are arrays. Reference: `samples/test_demo.expected.json.gz`.
 

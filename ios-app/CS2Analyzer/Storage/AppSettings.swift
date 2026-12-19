@@ -1,8 +1,7 @@
 import Foundation
 import Observation
 
-/// App settings (stage I6, `docs/ipad-doc.md` sec. 11), only the cache limit so far; without
-/// online parsing (sec. 8a) there is no source choice and no server settings here.
+/// App settings (stage I6, `docs/ipad-doc.md` sec. 11), only the cache limit so far.
 @Observable
 final class AppSettings {
     static let defaultMaxCacheBytes = 1024 * 1_048_576 // 1 GB
