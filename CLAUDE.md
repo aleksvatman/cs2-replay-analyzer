@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## State of the repository
 
-All the documents, code comments and interface texts are in English (owner's decision, plan IV). The specification remains the source of truth:
+All the documents, code comments and interface texts are in English (owner's decision, plan IV); the one exception is `docs/overview-uk.md`, an overview of the project in Ukrainian, which is not translated. The specification remains the source of truth:
 
 - `parser-doc.md`: specification of the `parser-core` crate; `docs/format.md`: the current JSON format (what is implemented, what is planned).
 - `plan.md`: plan of the whole project (Axum server, `ios-bridge`, SwiftUI iPad app). The parser is only its first part.
