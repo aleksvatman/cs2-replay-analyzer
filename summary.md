@@ -194,11 +194,11 @@ Players are grouped by team in two coloured tables, one line per player: opening
 
 The app used to show an empty screen at launch until two bundled matches were decoded on the main thread. Now `MatchLibrary.load()` does it in the background and the list shows "Loading matches…"; a cached match is also read in the background (`MatchOpener`), with "Loading match…" meanwhile and an error text if it cannot be opened. A late result of the previous selection is dropped. Imports and deletions no longer decode the bundled matches again. Release build on iPad 7, three launches: the first frame appears after 0.32-0.36 s instead of 5.6-6.2 s; the list is ready after 5.7-6.1 s, the same as before. Tests: 219 unit tests (+7) and 12 UI tests on the simulator, 212 unit tests on iPad 7 (7 more are skipped without the demo); five mutants are killed. Opening a cached match with the indicator has not been checked by hand on the iPad.
 
-### Plan IV, stage U4 (`chore/english-code`): comments and tests of the app in English
+### No. 48 (PR No. 48, merged): plan IV, stage U4: comments and tests of the app in English
 
 Comments, test messages and test strings of `ios-app` and the README of the map radars are in English; no Cyrillic is left in the folder except player names inside the bundled matches. A script that drops comments and string literals shows the same code before and after, except for one UI test: its Cyrillic search now also checks itself on a known word. 219 unit tests and 12 UI tests pass on the simulator.
 
-### Plan IV, stage U5 (`docs/english`): documents in English
+### No. 49 (PR No. 49, merged): plan IV, stage U5: documents in English
 
 All the documents of the repository are translated into English without changing their meaning: the numbers, commands, links and section numbers are kept. Only clearly outdated statements were corrected: the state of merged branches in this file, the note in `CLAUDE.md` that the app has no code yet. `docs/format.md` and `docs/measurements.md` changed only in language (allowed by the owner for this stage). The code did not change.
 
