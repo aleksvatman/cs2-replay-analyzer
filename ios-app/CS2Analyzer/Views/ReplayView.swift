@@ -14,6 +14,9 @@ struct ReplayView: View {
     @State private var layers: RadarLayers
     @State private var showLayers = false
     @State private var selection = PlayerSelection()
+    /// Рисование поверх радара и карточек (план III); живёт до ухода с экрана раунда.
+    @State private var board = DrawingBoard()
+    @State private var isDrawing = false
     /// Номера игроков 1-5 в своей команде в этом раунде (для подписей на радаре и панелей).
     private let slots: [Int: Int]
 
@@ -45,7 +48,7 @@ struct ReplayView: View {
                     GeometryReader { geometry in
                         // Широкий экран: панели команд по бокам радара, как в трансляции;
                         // узкий (портрет): панели полосами над радаром и под ним.
-                        let wide = geometry.size.width > geometry.size.height * 1.25
+                        let wide = Self.isWide(geometry.size)
                         let panels = TeamPanelBuilder.panels(match: match, round: round, tick: clock.tick)
                             .compactMap { panel -> (TeamPanel, Double)? in
                                 layers.panelOpacity(for: panel.team).map { (panel, $0) }
@@ -53,23 +56,33 @@ struct ReplayView: View {
                         if wide {
                             HStack(alignment: .top, spacing: 12) {
                                 if let ct = panels.first(where: { $0.0.team == .ct }) {
-                                    TeamPanelView(panel: ct.0, layout: .column, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190)
+                                    TeamPanelView(panel: ct.0, layout: .column, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190).drawingFrame(.region(.ctPanel))
                                 }
                                 radarWithControls(calibration: calibration, image: image)
                                 if let t = panels.first(where: { $0.0.team == .t }) {
-                                    TeamPanelView(panel: t.0, layout: .column, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190)
+                                    TeamPanelView(panel: t.0, layout: .column, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) }).frame(width: 190).drawingFrame(.region(.tPanel))
                                 }
                             }
                         } else {
                             VStack(spacing: 8) {
                                 if let ct = panels.first(where: { $0.0.team == .ct }) {
-                                    TeamPanelView(panel: ct.0, layout: .strip, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) })
+                                    TeamPanelView(panel: ct.0, layout: .strip, opacity: ct.1, selection: selection, onSelect: { selection.toggle($0) }).drawingFrame(.region(.ctPanel))
                                 }
                                 radarWithControls(calibration: calibration, image: image)
                                 if let t = panels.first(where: { $0.0.team == .t }) {
-                                    TeamPanelView(panel: t.0, layout: .strip, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) })
+                                    TeamPanelView(panel: t.0, layout: .strip, opacity: t.1, selection: selection, onSelect: { selection.toggle($0) }).drawingFrame(.region(.tPanel))
                                 }
                             }
+                        }
+                    }
+                    .overlayPreferenceValue(DrawingFramesKey.self) { anchors in
+                        GeometryReader { proxy in
+                            DrawingOverlay(
+                                board: board,
+                                layout: DrawingLayout(isWide: Self.isWide(proxy.size), anchors: anchors, proxy: proxy),
+                                isActive: isDrawing
+                            )
+                            .equatable()
                         }
                     }
                 } else {
@@ -95,6 +108,14 @@ struct ReplayView: View {
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if isDrawing {
+                ToolbarItem(placement: .principal) {
+                    DrawingToolbar(board: board)
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                DrawingToggle(board: board, isDrawing: $isDrawing)
+            }
             if selection.isActive {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button {
@@ -137,6 +158,8 @@ struct ReplayView: View {
             // к следующему открытию он начнётся с начала раунда.
             clock.reset()
             lastTickDate = nil
+            board.reset()
+            isDrawing = false
         }
         .onChange(of: layers) { _, newValue in
             Self.layersStore.save(newValue)
@@ -147,6 +170,10 @@ struct ReplayView: View {
             }
             lastTickDate = date
         }
+    }
+
+    private static func isWide(_ size: CGSize) -> Bool {
+        size.width > size.height * 1.25
     }
 
     /// Радар с лентой убийств поверх и управление под ним.
@@ -168,6 +195,7 @@ struct ReplayView: View {
             .overlay(alignment: .topLeading) { timerBadge }
             .frame(maxHeight: .infinity)
             controls
+                .drawingFrame(.controls)
         }
     }
 
@@ -181,6 +209,7 @@ struct ReplayView: View {
                 Image(uiImage: image)
                     .resizable()
                     .frame(width: side, height: side)
+                    .drawingFrame(.region(.radar))
                 Canvas { context, _ in
                     draw(context: context, calibration: calibration, side: side)
                 }
