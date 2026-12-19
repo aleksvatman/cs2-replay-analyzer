@@ -1,176 +1,176 @@
-# Сервер на Axum: спецификация
+# Axum server: specification
 
-Сервер принимает файл `.dem`, разбирает его библиотекой `parser-core` и отдаёт приложению готовый компактный JSON. Это тонкая обёртка: вся логика разбора живёт в `parser-core`. Общий план проекта: `plan.md`, формат JSON: `docs/format.md`, спецификация парсера: `parser-doc.md`.
+The server accepts a `.dem` file, parses it with the `parser-core` library and gives the app ready compact JSON. It is a thin wrapper: all the parsing logic lives in `parser-core`. General project plan: `plan.md`, JSON format: `docs/format.md`, parser specification: `parser-doc.md`.
 
-## 1. Цель и границы первой версии
+## 1. Goal and limits of the first version
 
-Сервер нужен, чтобы iPad не разбирал демки сам: приложение загружает файл, ждёт окончания разбора и скачивает JSON. Тот же JSON приложение сможет получить локально через `ios-bridge`, поэтому формат на сервере и на устройстве одинаковый.
+The server is needed so that the iPad does not parse demos itself: the app uploads a file, waits for the end of the parsing and downloads the JSON. The app can get the same JSON locally through `ios-bridge`, so the format on the server and on the device is the same.
 
-Входит в первую версию: загрузка демки, очередь разбора с прогрессом, хранение результатов на диске, выдача списка матчей, статуса и JSON, удаление матча, авторизация простым токеном, Docker и деплой на VPS.
+The first version includes: uploading a demo, a parsing queue with progress, storing the results on disk, serving the list of matches, the status and the JSON, deleting a match, authorization with a simple token, Docker and deployment to a VPS.
 
-Не входит: учётные записи и разделение данных между пользователями (один токен на всё), база данных, веб-интерфейс, потоковая выдача по частям, кластер из нескольких серверов.
+It does not include: user accounts and separation of data between users (one token for everything), a database, a web interface, streaming in parts, a cluster of several servers.
 
-## 2. Правило: парсер не меняем
+## 2. Rule: the parser is not changed
 
-Работа над сервером не должна менять `parser-core/` (код, тесты, `Cargo.toml` крейта), эталоны в `samples/`, `docs/format.md` и `docs/measurements.md`. Сервер использует только публичный API `parser-core`: `parse_file`, `parse_bytes`, `to_json`, `write_json`, `parse_file_to_json`, `Progress`, `Stage`, `ParseError`.
+Work on the server must not change `parser-core/` (code, tests, the crate's `Cargo.toml`), the references in `samples/`, `docs/format.md` and `docs/measurements.md`. The server uses only the public API of `parser-core`: `parse_file`, `parse_bytes`, `to_json`, `write_json`, `parse_file_to_json`, `Progress`, `Stage`, `ParseError`.
 
-Если изменение парсера всё же понадобится (например, отмена разбора или хук прогресса внутри прохода), его не делают самостоятельно: сначала описывают владельцу, что и зачем менять, и ждут подтверждения. Каждый этап сервера перед коммитом проверяет, что `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` пуст.
+If a parser change is needed after all (for example, cancelling the parsing or a progress hook inside a pass), it is not made on one's own: first what to change and why is described to the owner, and a confirmation is awaited. Every server stage checks before a commit that `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty.
 
-## 3. Стек
+## 3. Stack
 
-Rust (stable), единый Cargo workspace с `parser-core`. Зависимости сервера: `axum`, `tokio`, `tower-http` (лимиты, сжатие, трассировка), `uuid`, `serde`, `serde_json`, `tracing` и `tracing-subscriber`, `sha2`, `flate2`, `parser-core`. Для тестов: `tower`, `http-body-util`, `tempfile`.
+Rust (stable), a single Cargo workspace with `parser-core`. Server dependencies: `axum`, `tokio`, `tower-http` (limits, compression, tracing), `uuid`, `serde`, `serde_json`, `tracing` and `tracing-subscriber`, `sha2`, `flate2`, `parser-core`. For tests: `tower`, `http-body-util`, `tempfile`.
 
-## 4. Структура крейта `server/`
+## 4. Structure of the `server/` crate
 
-- `Cargo.toml` зависимости выше; workspace-корень объединяет `parser-core`, `server`, позже `ios-bridge`.
-- `src/main.rs` запуск, сборка маршрутов, общее состояние, остановка.
-- `src/config.rs` конфигурация из переменных окружения.
-- `src/state.rs` общее состояние: хранилище, очередь, конфиг.
-- `src/error.rs` тип ошибки и единый формат ответа.
-- `src/api/upload.rs` приём файла, создание задачи, возврат id.
-- `src/api/matches.rs` список, статус, выдача JSON, удаление.
-- `src/api/health.rs` проверка живости.
-- `src/jobs.rs` очередь разбора, семафор, запуск `parse` в `spawn_blocking`, статусы и прогресс.
-- `src/storage.rs` файлы на диске, атомарная запись, восстановление при запуске, очистка.
-- `tests/` интеграционные тесты.
+- `Cargo.toml`, the dependencies above; the workspace root joins `parser-core`, `server`, later `ios-bridge`.
+- `src/main.rs`, start, route assembly, shared state, shutdown.
+- `src/config.rs`, configuration from environment variables.
+- `src/state.rs`, shared state: storage, queue, config.
+- `src/error.rs`, the error type and a single response format.
+- `src/api/upload.rs`, accepting a file, creating a job, returning the id.
+- `src/api/matches.rs`, list, status, serving JSON, deletion.
+- `src/api/health.rs`, liveness check.
+- `src/jobs.rs`, parsing queue, semaphore, running `parse` in `spawn_blocking`, statuses and progress.
+- `src/storage.rs`, files on disk, atomic writes, recovery at start, cleanup.
+- `tests/`, integration tests.
 - `Dockerfile`, `.dockerignore`.
 
-## 5. API первой версии
+## 5. API of the first version
 
-| Метод и путь | Назначение |
+| Method and path | Purpose |
 |---|---|
-| `POST /matches` | загрузить демку (тело запроса: байты файла), ответ `202` с `id` и статусом |
-| `GET /matches` | список матчей: id, статус, карта, дата загрузки, размер |
-| `GET /matches/{id}` | статус, стадия и процент разбора, ошибка, краткая сводка (карта, счёт, число раундов, `schemaVersion`) |
-| `GET /matches/{id}/data` | полный JSON (только для статуса `done`, иначе `409`) |
-| `POST /matches/{id}/reparse` | разобрать сохранённую демку заново (нужен `KEEP_DEM=true`), ответ `202` |
-| `DELETE /matches/{id}` | удалить матч и его файлы |
-| `GET /health` | `200 ok`, без авторизации |
+| `POST /matches` | upload a demo (request body: the bytes of the file), response `202` with the `id` and the status |
+| `GET /matches` | list of matches: id, status, map, upload date, size |
+| `GET /matches/{id}` | status, stage and percentage of the parsing, error, short summary (map, score, number of rounds, `schemaVersion`) |
+| `GET /matches/{id}/data` | the full JSON (only for the status `done`, otherwise `409`) |
+| `POST /matches/{id}/reparse` | parse a stored demo again (needs `KEEP_DEM=true`), response `202` |
+| `DELETE /matches/{id}` | delete a match and its files |
+| `GET /health` | `200 ok`, without authorization |
 
-Ошибки всегда JSON вида `{"error": {"code": "…", "message": "…"}}`. Коды: `400` плохой запрос (в том числе оборванная загрузка), `401` нет или неверный токен, `404` нет матча, `408` клиент перестал присылать данные, `409` данные ещё не готовы, `413` файл больше лимита, `429` слишком много запросов или одновременных загрузок (с `Retry-After`), `507` на сервере уже `MAX_MATCHES` матчей, `415` неверный тип содержимого, `422` не демка CS2 или разбор не удался, `503` очередь переполнена.
+Errors are always JSON like `{"error": {"code": "…", "message": "…"}}`. Codes: `400` bad request (including an interrupted upload), `401` no token or a wrong one, `404` no such match, `408` the client stopped sending data, `409` the data is not ready yet, `413` the file is over the limit, `429` too many requests or simultaneous uploads (with `Retry-After`), `507` the server already has `MAX_MATCHES` matches, `415` wrong content type, `422` not a CS2 demo or the parsing failed, `503` the queue is full.
 
-Загрузка принимает «сырое» тело: заголовок `Content-Type` либо `application/octet-stream`, либо `application/x-www-form-urlencoded` (его по умолчанию ставит `curl --data-binary`), либо отсутствует; `multipart`, JSON и текст получают `415` с подсказкой отправлять файл сырым телом. Тип не определяет безопасность: тело не разбирается, проверяются сигнатура и размер, а защита от чужих запросов это токен (этап 6). Пример: `curl -H "Content-Type: application/octet-stream" -H "X-File-Name: match.dem" --data-binary @match.dem localhost:8080/matches` . Необязательный заголовок `X-File-Name` сохраняется в `meta.json` как справочная информация. Новый матч: `202`; если такая демка уже есть (по SHA-256, кроме матчей в `failed`), `200` с id существующего матча. Сжатые демки (gzip) в первой версии не принимаются: лишний распаковщик не нужен.
+The upload takes a "raw" body: the `Content-Type` header is either `application/octet-stream`, or `application/x-www-form-urlencoded` (which `curl --data-binary` sets by default), or missing; `multipart`, JSON and text get `415` with a hint to send the file as a raw body. The type does not decide security: the body is not parsed, the signature and the size are checked, and the protection from foreign requests is the token (stage 6). Example: `curl -H "Content-Type: application/octet-stream" -H "X-File-Name: match.dem" --data-binary @match.dem localhost:8080/matches` . The optional `X-File-Name` header is stored in `meta.json` for reference. A new match: `202`; if such a demo already exists (by SHA-256, except matches in `failed`), `200` with the id of the existing match. Compressed demos (gzip) are not accepted in the first version: an extra unpacker is not needed.
 
-## 6. Задачи и статусы
+## 6. Jobs and statuses
 
-Статусы: `queued` → `parsing` → `done` или `failed`. В `parsing` у матча есть `stage` (из `Stage` парсера: Events, Players, Grenades, Assemble, Done) и `percent` (0-100, монотонный).
+Statuses: `queued` → `parsing` → `done` or `failed`. In `parsing` a match has a `stage` (from the parser's `Stage`: Events, Players, Grenades, Assemble, Done) and a `percent` (0-100, monotonic).
 
-Разбор тяжёлый по процессору, поэтому запускается через `tokio::task::spawn_blocking`; колбэк `Progress` обновляет состояние задачи в общем состоянии. Приложение узнаёт о ходе разбора опросом `GET /matches/{id}` (polling раз в 1-2 с). SSE и WebSocket в первой версии не нужны.
+Parsing is CPU-heavy, so it runs through `tokio::task::spawn_blocking`; the `Progress` callback updates the job state in the shared state. The app learns about the progress by polling `GET /matches/{id}` (once every 1-2 s). SSE and WebSocket are not needed in the first version.
 
-Ошибка `ParseError` или паника (парсер ловит её сам через `catch_unwind`) переводит задачу в `failed` с текстом причины; сервер при этом не падает. Сервер не собирается с `panic = "abort"`.
+A `ParseError` or a panic (the parser catches it itself with `catch_unwind`) moves the job to `failed` with the text of the reason; the server does not crash. The server is not built with `panic = "abort"`.
 
-## 7. Ограничение нагрузки
+## 7. Load limits
 
-По `docs/measurements.md` один разбор полного матча занимает около 9 с на M1 Pro и около 0,9 ГБ RSS (footprint 350-370 МБ). Поэтому число одновременных разборов ограничено семафором (`MAX_PARALLEL_PARSES`, по умолчанию 1 или 2). Остальные задачи ждут в очереди со статусом `queued`. Если очередь длиннее лимита (`MAX_QUEUE`), новая загрузка получает `503` с заголовком `Retry-After`. По замерам этапа 7 один разбор полного матча даёт пик около 0,85 ГБ, два около 1,7 ГБ, три около 2,5 ГБ (пик RSS включает отображённый файл демки). На VPS закладывать не меньше 2 ГБ при `MAX_PARALLEL_PARSES=1` и не меньше 3 ГБ при 2.
+By `docs/measurements.md` one parsing of a full match takes about 9 s on an M1 Pro and about 0.9 GB of RSS (footprint 350-370 MB). So the number of simultaneous parsings is limited by a semaphore (`MAX_PARALLEL_PARSES`, 1 or 2 by default). The other jobs wait in the queue with the status `queued`. If the queue is longer than the limit (`MAX_QUEUE`), a new upload gets `503` with the `Retry-After` header. By the measurements of stage 7 one parsing of a full match gives a peak of about 0.85 GB, two about 1.7 GB, three about 2.5 GB (the RSS peak includes the mapped demo file). On a VPS plan at least 2 GB with `MAX_PARALLEL_PARSES=1` and at least 3 GB with 2.
 
-## 8. Загрузка больших файлов
+## 8. Uploading large files
 
-Демки весят сотни мегабайт (полный матч 410 МБ), поэтому:
+Demos weigh hundreds of megabytes (a full match is 410 MB), so:
 
-- тело запроса стримится на диск порциями, в памяти файл целиком не держится;
-- размер ограничен (`MAX_UPLOAD_BYTES`, по умолчанию 1 ГиБ); `Content-Length` проверяется сразу, фактический размер контролируется при чтении;
-- до постановки в очередь проверяется сигнатура `PBDEMS2\0` в первых байтах, не демка отклоняется с `422`;
-- при обрыве соединения и любой ошибке частично записанный файл удаляется;
-- запись идёт во временный файл и атомарно переименовывается, чтобы не оставить полузаписанную демку;
-- таймаут на неактивное соединение, чтобы медленный клиент не держал дескрипторы бесконечно;
-- имя файла от клиента не используется для пути (защита от `../`); имя хранится только как метаданные.
+- the request body is streamed to disk in portions, the file is never held in memory whole;
+- the size is limited (`MAX_UPLOAD_BYTES`, 1 GiB by default); `Content-Length` is checked at once, the actual size is controlled while reading;
+- before queueing, the signature `PBDEMS2\0` in the first bytes is checked, anything that is not a demo is rejected with `422`;
+- on a connection break and on any error the partially written file is deleted;
+- writing goes to a temporary file which is renamed atomically, so as not to leave a half-written demo;
+- a timeout for an inactive connection, so that a slow client does not hold descriptors forever;
+- the file name from the client is not used for the path (protection from `../`); the name is stored only as metadata.
 
-## 9. Хранилище
+## 9. Storage
 
-Каталог `DATA_DIR`, внутри `<id>/`:
+The `DATA_DIR` directory, inside `<id>/`:
 
-- `match.dem` исходная демка (по настройке удаляется после успешного разбора);
-- `match.json.gz` результат разбора, сжатый;
-- `meta.json` статус, ошибка, время загрузки и разбора, размер, SHA-256 демки, карта, `schemaVersion`, краткая сводка.
+- `match.dem`, the source demo (depending on the setting, deleted after a successful parsing);
+- `match.json.gz`, the parsing result, compressed;
+- `meta.json`, status, error, upload and parsing time, size, SHA-256 of the demo, map, `schemaVersion`, short summary.
 
-Записи атомарные (временный файл и `rename`). При запуске сервер сканирует `DATA_DIR`, восстанавливает список матчей; задачи, оставшиеся в `queued` или `parsing` после перезапуска, ставятся в очередь заново, если `.dem` сохранён, иначе помечаются `failed`.
+Writes are atomic (a temporary file and `rename`). At start the server scans `DATA_DIR` and restores the list of matches; jobs left in `queued` or `parsing` after a restart are queued again if the `.dem` is still there, otherwise they are marked `failed`.
 
-Дедупликация: по SHA-256 демки. Повторная загрузка той же демки возвращает существующий матч (`200` с тем же `id`), а не создаёт копию. Политика хранения: `RETENTION_DAYS` удаляет старые матчи фоновой задачей; отдельно можно оставлять только JSON, удалив `.dem`, чтобы экономить диск.
+Deduplication: by the SHA-256 of the demo. Uploading the same demo again returns the existing match (`200` with the same `id`) and does not create a copy. Storage policy: `RETENTION_DAYS` deletes old matches with a background task; separately, only the JSON can be kept and the `.dem` deleted to save disk space.
 
-## 10. Выдача JSON
+## 10. Serving JSON
 
-JSON уже лежит сжатым (`match.json.gz`, полный матч 19,2 МБ распакованный и 3,3 МБ сжатый). Клиенту с `Accept-Encoding: gzip` отдаётся файл как есть с `Content-Encoding: gzip`, остальным распаковывается на лету. Заголовки `ETag` (SHA-256 результата) и `Cache-Control` позволяют приложению не качать повторно. Размер ответа значительный, поэтому ответ не собирается в памяти целиком, а отдаётся потоком из файла.
+The JSON is already stored compressed (`match.json.gz`, a full match is 19.2 MB unpacked and 3.3 MB compressed). A client with `Accept-Encoding: gzip` gets the file as it is with `Content-Encoding: gzip`, for the others it is unpacked on the fly. The headers `ETag` (SHA-256 of the result) and `Cache-Control` let the app avoid downloading again. The response is large, so it is not assembled in memory whole but streamed from the file.
 
-`schemaVersion` попадает в сводку. Когда парсер обновляется и версия схемы меняется, старые результаты остаются валидными для старых клиентов, а новый разбор запускается командой `POST /matches/{id}/reparse` (если `.dem` ещё сохранён).
+`schemaVersion` gets into the summary. When the parser is updated and the schema version changes, old results stay valid for old clients, and a new parsing is started with `POST /matches/{id}/reparse` (if the `.dem` is still there).
 
-## 11. Безопасность
+## 11. Security
 
-- Токен в заголовке `Authorization: Bearer …`, значение из `API_TOKEN`; без него на публичном адресе сервер не запускается (с явным флагом можно запустить без токена только на localhost для разработки). Сравнение токена в постоянное время.
-- `GET /health` без авторизации.
-- Лимиты: размер загрузки, число одновременных загрузок, число матчей на диске (`MAX_MATCHES`), частота запросов (rate limit на IP, по возможности).
-- Только HTTPS снаружи (терминируется reverse proxy, см. деплой: Caddy в `deploy/`).
-- Пользовательские данные в логи не пишутся: только id матча, размеры, стадии, время.
+- A token in the header `Authorization: Bearer …`, the value from `API_TOKEN`; without it the server does not start on a public address (with an explicit flag it can be started without a token only on localhost for development). The token is compared in constant time.
+- `GET /health` without authorization.
+- Limits: upload size, number of simultaneous uploads, number of matches on disk (`MAX_MATCHES`), request rate (rate limit per IP, if possible).
+- Only HTTPS outside (terminated by a reverse proxy, see deployment: Caddy in `deploy/`).
+- User data is not written to the logs: only the match id, sizes, stages, time.
 
-## 12. Конфигурация
+## 12. Configuration
 
-Переменные окружения, у всех безопасные значения по умолчанию:
+Environment variables, all with safe defaults:
 
-| Переменная | Назначение | По умолчанию |
+| Variable | Purpose | Default |
 |---|---|---|
-| `BIND_ADDR` | адрес и порт | `127.0.0.1:8080` |
-| `DATA_DIR` | каталог данных | `./data` |
-| `API_TOKEN` | токен авторизации, не короче 16 символов (`openssl rand -hex 32`) | обязателен не на localhost |
-| `MAX_UPLOAD_BYTES` | лимит загрузки | 1 ГиБ |
-| `MAX_PARALLEL_PARSES` | параллельных разборов | 1 |
-| `MAX_QUEUE` | длина очереди | 8 |
-| `MAX_MATCHES` | матчей на диске (при заполнении загрузка получает `507`, даже повтор известной демки: проверка идёт до чтения тела) | 200 |
-| `MAX_UPLOADS` | загрузок, принимаемых одновременно | 4 |
-| `RATE_LIMIT_PER_MINUTE` | запросов в минуту с токеном, всего (0 = без лимита) | 600 |
-| `RETENTION_DAYS` | срок хранения (0 = бессрочно) | 0 |
-| `KEEP_DEM` | оставлять `.dem` после разбора | `false` |
-| `RUST_LOG` | уровень логов | `info` |
+| `BIND_ADDR` | address and port | `127.0.0.1:8080` |
+| `DATA_DIR` | data directory | `./data` |
+| `API_TOKEN` | authorization token, at least 16 characters (`openssl rand -hex 32`) | mandatory when not on localhost |
+| `MAX_UPLOAD_BYTES` | upload limit | 1 GiB |
+| `MAX_PARALLEL_PARSES` | parallel parsings | 1 |
+| `MAX_QUEUE` | queue length | 8 |
+| `MAX_MATCHES` | matches on disk (when full, an upload gets `507`, even a repeat of a known demo: the check comes before the body is read) | 200 |
+| `MAX_UPLOADS` | uploads accepted at the same time | 4 |
+| `RATE_LIMIT_PER_MINUTE` | requests a minute with the token, in total (0 = no limit) | 600 |
+| `RETENTION_DAYS` | retention period (0 = forever) | 0 |
+| `KEEP_DEM` | keep the `.dem` after the parsing | `false` |
+| `RUST_LOG` | log level | `info` |
 
-## 13. Наблюдаемость и остановка
+## 13. Observability and shutdown
 
-- Логи через `tracing`: id матча, стадия, длительность каждой стадии, размер результата, ошибки.
-- Graceful shutdown по SIGTERM: перестать принимать новые загрузки, дать идущему разбору завершиться в пределах таймаута, остальное при следующем запуске восстановится из `DATA_DIR`.
-- Метрики (число матчей, очередь, время разбора) пока только в логах.
+- Logs through `tracing`: match id, stage, length of every stage, result size, errors.
+- Graceful shutdown on SIGTERM: stop accepting new uploads, let the running parsing finish within the timeout, the rest is restored from `DATA_DIR` at the next start.
+- Metrics (number of matches, queue, parsing time) are only in the logs for now.
 
-## 14. Тестирование
+## 14. Testing
 
-Интеграционные тесты через `tower::ServiceExt` без реальной сети, на временном `DATA_DIR`; тесты на демках пропускаются, если нет `samples/test_demo.dem` (как в `parser-core`):
+Integration tests through `tower::ServiceExt` without a real network, on a temporary `DATA_DIR`; tests on demos are skipped if there is no `samples/test_demo.dem` (as in `parser-core`):
 
-- загрузка короткой демки, опрос статуса до `done`, `GET /data` совпадает с эталоном `samples/test_demo.expected.json.gz` после распаковки;
-- мусорный файл и пустое тело дают `422` и не оставляют файлов;
-- превышение лимита даёт `413`, частичный файл удалён;
-- без токена `401`, с неверным `401`;
-- `GET /data` до готовности `409`; неизвестный id `404`;
-- повторная загрузка той же демки возвращает тот же `id`;
-- перезапуск (новое состояние на том же `DATA_DIR`) восстанавливает список и готовые матчи;
-- переполненная очередь даёт `503`;
-- `DELETE` убирает файлы.
+- uploading the short demo, polling the status until `done`, `GET /data` matches the reference `samples/test_demo.expected.json.gz` after unpacking;
+- a junk file and an empty body give `422` and leave no files;
+- exceeding the limit gives `413`, the partial file is deleted;
+- `401` without a token, `401` with a wrong one;
+- `GET /data` before it is ready `409`; an unknown id `404`;
+- uploading the same demo again returns the same `id`;
+- a restart (a new state on the same `DATA_DIR`) restores the list and the ready matches;
+- a full queue gives `503`;
+- `DELETE` removes the files.
 
-Ручные проверки: полный матч 410 МБ через `curl`, память сервера под 2-3 параллельными загрузками.
+Manual checks: a full match of 410 MB with `curl`, the server memory under 2-3 parallel uploads.
 
-## 15. Деплой
+## 15. Deployment
 
-- Многоступенчатый `Dockerfile`: сборка release в образе Rust, запуск в минимальном образе; бинарник не root; том для `DATA_DIR`.
-- VPS с памятью не меньше 2 ГБ (лучше 4), диск с запасом под демки (сотни МБ на матч, если `.dem` хранится).
-- HTTPS через reverse proxy (Caddy или nginx), лимит тела запроса на прокси согласован с `MAX_UPLOAD_BYTES`, таймауты достаточны для медленной загрузки.
-- Проверка живости: `GET /health`; перезапуск контейнера при падении.
-- Резервные копии не нужны: данные восстановимы из демок; важен только `API_TOKEN` в окружении.
+- A multi-stage `Dockerfile`: a release build in a Rust image, running in a minimal image; the binary does not run as root; a volume for `DATA_DIR`.
+- A VPS with at least 2 GB of memory (better 4), a disk with room for demos (hundreds of MB per match if the `.dem` is kept).
+- HTTPS through a reverse proxy (Caddy or nginx), the proxy's request body limit agrees with `MAX_UPLOAD_BYTES`, the timeouts are long enough for a slow upload.
+- Liveness check: `GET /health`; the container restarts after a crash.
+- No backups are needed: the data can be restored from the demos; only `API_TOKEN` in the environment matters.
 
-## 16. Риски
+## 16. Risks
 
-- Память: параллельные разборы складываются; держать семафор и лимит контейнера.
-- Диск: демки большие; нужны `KEEP_DEM=false`, срок хранения и лимит `MAX_MATCHES`.
-- Формат демок меняется после обновлений игры: при обновлении `demoparser2` возможен новый формат событий (как со строками в `round_end`); нужен повторный разбор старых матчей, поэтому `.dem` стоит хранить, пока не нужно место.
-- Овертайм и паузы парсером не проверены (см. `summary.md`): сервер должен отдавать такие матчи как есть и не падать при ошибке парсера.
-- Медленная загрузка по мобильной сети: нужны возобновление или повтор на стороне приложения; возобновляемая загрузка (по частям) в первую версию не входит.
-- Нет CI с демкой: интеграционные тесты сервера на демке гоняются локально.
+- Memory: parallel parsings add up; keep the semaphore and the container limit.
+- Disk: demos are large; `KEEP_DEM=false`, a retention period and the `MAX_MATCHES` limit are needed.
+- The demo format changes after game updates: an update of `demoparser2` may bring a new event format (as with the strings in `round_end`); old matches need parsing again, so the `.dem` is worth keeping while the space is not needed.
+- Overtime and pauses are not checked by the parser (see `summary.md`): the server must serve such matches as they are and not crash on a parser error.
+- A slow upload over a mobile network: resuming or repeating is needed on the app's side; a resumable upload (in parts) is not in the first version.
+- There is no CI with a demo: the server's integration tests on a demo are run locally.
 
-## 17. Этапы разработки сервера
+## 17. Server development stages
 
-Каждый этап: отдельная ветка от свежего `main`, PR после подтверждения, перед `push` обновлён `summary.md`, `parser-core` не изменён (правило из раздела 2).
+Every stage: a separate branch from a fresh `main`, a PR after a confirmation, `summary.md` is updated before the `push`, `parser-core` is not changed (the rule from section 2).
 
-1. **Каркас** (сделано). Крейт `server` в workspace, конфигурация из окружения, `GET /health`, тип ошибки с единым форматом, логирование, graceful shutdown. Зависимость от `parser-core` добавляется на этапе 4, когда появится разбор. Запуск: `cargo run -p server`, тесты: `cargo test -p server`.
-2. **Хранилище** (сделано). `storage.rs`: каталог матча, `meta.json`, атомарная запись (временный файл, `fsync`, `rename`), id как UUID v4 (любая другая строка отвергается до построения пути), сканирование при запуске (`recover`: лишние `.tmp` удаляются, `queued`/`parsing` с сохранённой демкой возвращаются в `queued`, без демки становятся `failed`). Методы синхронные; вызывать из обработчиков внутри `spawn_blocking`, когда трогаются большие файлы. Прогресс разбора в `meta.json` не пишется.
-3. **Загрузка** (сделано). `POST /matches`: стриминг на диск, лимит размера (по `Content-Length` и при чтении), проверка сигнатуры в первых 8 байтах, таймаут простоя 30 с, дедупликация по SHA-256 под общей блокировкой, очистка каталога при любой ошибке и при обрыве соединения. Матч создаётся в статусе `queued`; в очередь разбора его ставит этап 4. Незаконченные загрузки (каталог без `meta.json`) удаляет `recover` при запуске. Замер: демка 410 МБ принята за 1,6 с, память процесса сервера не выше 9 МБ.
-4. **Очередь разбора** (сделано). `jobs.rs`: семафор на `MAX_PARALLEL_PARSES`, лимит «идущие + ожидающие» = `MAX_PARALLEL_PARSES + MAX_QUEUE` (сверх него `503` с `Retry-After`, проверка до чтения тела и ещё раз при постановке), разбор в `spawn_blocking` (паника или ошибка переводят матч в `failed`, сервер живёт), стадия и процент из колбэка `parser-core` хранятся в памяти (`Jobs::live`), результат пишется в `match.json.gz` потоком через gzip (временный файл и `rename`), `.dem` после разбора удаляется, если не задан `KEEP_DEM`. При запуске матчи, прерванные перезапуском, возвращаются в очередь (`resume`, лимит очереди к ним не применяется). Функция разбора подменяема (`Runner`), поэтому очередь тестируется без тяжёлого парсера. Замер (release, M1 Pro): полный матч 410 МБ разобран за 11,8 с, из них около 9 с сам парсер, остальное сжатие; пик памяти процесса сервера около 870 МБ; вторая демка ждала в очереди и разобралась после первой.
-5. **Выдача** (сделано). `GET /matches` (массив строк, новые первыми: id, статус, карта, время загрузки, размер, имя, число раундов, счёт), `GET /matches/{id}` (то же плюс `stage`, `percent`, `parsedAt`, `schemaVersion`, `error`; стадия и процент идущего разбора берутся из `Jobs::live`), `GET /matches/{id}/data` (до готовности и для `failed` `409 not_ready`), `DELETE /matches/{id}` (`204`; пока матч в статусе `parsing`, `409 conflict`; ожидающий в очереди удалить можно, задача его пропустит). Счёт `[a, b]`: `a` команда, начавшая за T; считается при разборе по игрокам первого раунда (стороны меняются на полувремени) и хранится в `meta.json` (`rounds`, `score`). Данные: клиенту с `Accept-Encoding: gzip` (с учётом `q=0` и `*`) файл `match.json.gz` отдаётся как есть с `Content-Encoding: gzip` и `Content-Length`; остальным распаковывается на лету (поток из блокирующей задачи по каналу, файл целиком в памяти не держится). `ETag` = префикс SHA-256 демки, время разбора, размер файла и суффикс `-gzip` для сжатого варианта; `If-None-Match` даёт `304`; `Cache-Control: private, no-cache`, `Vary: Accept-Encoding`. Замер (release): полный матч, 19,7 МБ JSON отдан за 0,04 с, gzip и распакованный варианты совпадают, счёт 11:13 совпал с проверкой парсера.
-6. **Безопасность** (сделано). Токен: с `API_TOKEN` все маршруты, кроме `GET /health`, требуют `Authorization: Bearer …` (схема без учёта регистра), проверка идёт до чтения тела загрузки (`401` с `WWW-Authenticate`); токены сравниваются в постоянное время (через SHA-256 обоих значений, поэтому длина настоящего токена не утекает); токен короче 16 символов сервер не принимает, без токена не запускается на не-loopback адресе; значение токена не попадает ни в логи (проверено при `RUST_LOG=debug`), ни в сообщения об ошибках конфигурации. Лимиты: `MAX_UPLOADS` одновременных загрузок (`429`), `MAX_MATCHES` матчей (`507`), общий rate limit по токену (ведро: всплеск на 10 с, то есть `RATE_LIMIT_PER_MINUTE / 6`, не меньше 5; `429` с `Retry-After`). Запросы без верного токена в rate limit не попадают, поэтому посторонние не могут исчерпать лимит владельца. Лимит один на всех, потому что токен один; за reverse proxy все запросы приходят с одного адреса, поэтому по IP лимит не делался. Остаётся на этап деплоя: HTTPS и лимит тела на прокси.
-7. **Тесты и замеры** (сделано). Тесты из раздела 14 закрыты: добавлены перезапуск сервера (`tests/restart.rs`: прерванные матчи доразбираются, потерянные `failed`, обрывки загрузок удаляются, повторный запуск ничего не меняет, логика вынесена в `AppState::recover_and_resume`) и выдача результата реальной демки по HTTP (сжатая и распакованная версии совпадают с эталоном парсера). Скрипт нагрузки `server/scripts/load-test.sh PARALLEL ДЕМКА...`. Замеры (с согласия владельца записаны в `docs/measurements.md`): три полных матча одновременно загружаются за 2-3 с при памяти сервера в десятках мегабайт; разбор стоит около 0,8 ГБ на параллельный разбор, пик 853 МБ / 1,7 ГБ / 2,5 ГБ при 1 / 2 / 3 параллельных разборах, общее время 39 / 26 / 16 с.
-8. **Эксплуатация** (сделано). Очистка по сроку хранения (`retention.rs`): при `RETENTION_DAYS > 0` фоновая задача на старте и затем раз в час удаляет матчи в статусах `done` и `failed` старше срока; срок считается от более позднего из времени загрузки и последнего разбора; матчи в очереди и в разборе не трогаются; во время очистки удерживается общая блокировка, чтобы загрузка не нашла дубликат, который сейчас удалят. `POST /matches/{id}/reparse`: только для `done` и `failed` и только если `.dem` сохранён (`KEEP_DEM=true`), иначе `409` с подсказкой; полная очередь даёт `503`, и матч остаётся как был; повторный вызов, пока матч в очереди или в разборе, даёт `409`. Неудачный повторный разбор не уничтожает прежний результат: матч остаётся `done`, в `error` пишется «the last re-parse failed: …» (следующий успешный разбор очищает его). Пока идёт повторный разбор, `GET /data` отвечает `409`. В список и в статус добавлено поле `schemaVersion`, чтобы клиент видел матчи со старым форматом и просил разобрать их заново. Лимит `MAX_MATCHES` и восстановление после перезапуска сделаны на этапах 6 и 2.
-9. **Деплой** (сделано). `Dockerfile` в корне (сборка в `rust:1.89-bookworm`, запуск в `debian:bookworm-slim`, не от root, том `/data`, образ 107 МБ), `deploy/docker-compose.yml` (сервер без публикации порта и Caddy с HTTPS; `mem_limit`, `stop_grace_period: 60s`), `deploy/Caddyfile` (лимит тела 1100 МБ, таймаут чтения тела 30 мин), `deploy/.env.example`, инструкция `deploy/README.md`. Проверка живости это подкоманда `server healthcheck` (GET `/health` по голому TCP; в образе нет curl; 4 теста). Две особенности сборки: (1) скрипт сборки demoparser2 при каждой сборке клонирует *текущие* protobuf-определения Steam (GameTracking-CS2), поэтому результат зависел бы от дня сборки; `Dockerfile` перед сборкой кладёт на место коммит `PROTO_COMMIT` (тот, с которым проверен парсер), и скрипт видит занятый каталог и не перезаписывает его; (2) сборке нужны сеть, `protoc`, `cmake` и `git`. Проверено на Docker Desktop (локально, Caddy по HTTP на `localhost`): образ собирается, контейнер становится healthy, `/health` открыт, без токена `401`, с токеном `200`; полный матч (410 МБ) загружен через Caddy за 4,4 с, разобран (24 раунда, счёт 11:13), память контейнера после разбора 215 МиБ; `docker stop` во время разбора короткой демки занял 2,1 с: сервер получает SIGTERM, разбор в `spawn_blocking` дописывается до конца, после запуска матч `done`; данные тома переживают перезапуск. Не проверено: настоящий VPS, получение сертификата Let's Encrypt (нужен домен), работа под реальной мобильной сетью, остановка по SIGKILL при исчерпании `stop_grace_period` (логика `recover` проверена тестами и ручной проверкой на этапе 2).
+1. **Skeleton** (done). The `server` crate in the workspace, configuration from the environment, `GET /health`, an error type with a single format, logging, graceful shutdown. The dependency on `parser-core` is added in stage 4, when the parsing appears. Start: `cargo run -p server`, tests: `cargo test -p server`.
+2. **Storage** (done). `storage.rs`: the match directory, `meta.json`, atomic writes (a temporary file, `fsync`, `rename`), the id as UUID v4 (any other string is rejected before a path is built), scanning at start (`recover`: extra `.tmp` files are deleted, `queued`/`parsing` with a stored demo go back to `queued`, without a demo they become `failed`). The methods are synchronous; call them from handlers inside `spawn_blocking` when large files are touched. The parsing progress is not written to `meta.json`.
+3. **Upload** (done). `POST /matches`: streaming to disk, a size limit (by `Content-Length` and while reading), a signature check in the first 8 bytes, an idle timeout of 30 s, deduplication by SHA-256 under a shared lock, cleaning the directory on any error and on a connection break. A match is created with the status `queued`; stage 4 puts it into the parsing queue. Unfinished uploads (a directory without `meta.json`) are deleted by `recover` at start. Measurement: a demo of 410 MB is accepted in 1.6 s, the memory of the server process is not above 9 MB.
+4. **Parsing queue** (done). `jobs.rs`: a semaphore for `MAX_PARALLEL_PARSES`, the limit "running + waiting" = `MAX_PARALLEL_PARSES + MAX_QUEUE` (above it `503` with `Retry-After`, checked before the body is read and once more when queueing), parsing in `spawn_blocking` (a panic or an error moves the match to `failed`, the server lives), the stage and the percentage from the `parser-core` callback are kept in memory (`Jobs::live`), the result is written to `match.json.gz` as a stream through gzip (a temporary file and `rename`), the `.dem` is deleted after the parsing unless `KEEP_DEM` is set. At start, matches interrupted by a restart go back to the queue (`resume`, the queue limit does not apply to them). The parsing function can be replaced (`Runner`), so the queue is tested without the heavy parser. Measurement (release, M1 Pro): a full match of 410 MB is parsed in 11.8 s, about 9 s of it is the parser itself, the rest is compression; the memory peak of the server process is about 870 MB; a second demo waited in the queue and was parsed after the first.
+5. **Serving** (done). `GET /matches` (an array of rows, new ones first: id, status, map, upload time, size, name, number of rounds, score), `GET /matches/{id}` (the same plus `stage`, `percent`, `parsedAt`, `schemaVersion`, `error`; the stage and percentage of a running parsing come from `Jobs::live`), `GET /matches/{id}/data` (before it is ready and for `failed` `409 not_ready`), `DELETE /matches/{id}` (`204`; while the match is in the status `parsing`, `409 conflict`; one waiting in the queue can be deleted, the job will skip it). The score is `[a, b]`: `a` is the team that started as T; it is counted during the parsing by the players of the first round (teams swap at half-time) and stored in `meta.json` (`rounds`, `score`). The data: a client with `Accept-Encoding: gzip` (taking `q=0` and `*` into account) gets the file `match.json.gz` as it is with `Content-Encoding: gzip` and `Content-Length`; for the others it is unpacked on the fly (a stream from a blocking task through a channel, the file is not held in memory whole). `ETag` = a prefix of the demo's SHA-256, the parsing time, the file size and the suffix `-gzip` for the compressed variant; `If-None-Match` gives `304`; `Cache-Control: private, no-cache`, `Vary: Accept-Encoding`. Measurement (release): a full match, 19.7 MB of JSON served in 0.04 s, the gzip and unpacked variants match, the score 11:13 agreed with the parser's check.
+6. **Security** (done). Token: with `API_TOKEN` all the routes except `GET /health` require `Authorization: Bearer …` (the scheme is case-insensitive), the check comes before the upload body is read (`401` with `WWW-Authenticate`); tokens are compared in constant time (through the SHA-256 of both values, so the length of the real token does not leak); the server does not accept a token shorter than 16 characters and does not start without a token on a non-loopback address; the token value gets neither into the logs (checked with `RUST_LOG=debug`) nor into configuration error messages. Limits: `MAX_UPLOADS` simultaneous uploads (`429`), `MAX_MATCHES` matches (`507`), a common rate limit per token (a bucket: a burst of 10 s, that is `RATE_LIMIT_PER_MINUTE / 6`, at least 5; `429` with `Retry-After`). Requests without a valid token do not count in the rate limit, so strangers cannot use up the owner's limit. There is one limit for all because there is one token; behind a reverse proxy all the requests come from one address, so no per-IP limit was made. Left for the deployment stage: HTTPS and the body limit on the proxy.
+7. **Tests and measurements** (done). The tests from section 14 are covered: added are a server restart (`tests/restart.rs`: interrupted matches are parsed, lost ones are `failed`, upload leftovers are deleted, a repeated start changes nothing, the logic is moved to `AppState::recover_and_resume`) and serving the result of a real demo over HTTP (the compressed and unpacked versions match the parser's reference). The load script `server/scripts/load-test.sh PARALLEL DEMO...`. The measurements (written to `docs/measurements.md` with the owner's consent): three full matches are uploaded at the same time in 2-3 s with the server memory at tens of megabytes; parsing costs about 0.8 GB per parallel parsing, the peak is 853 MB / 1.7 GB / 2.5 GB with 1 / 2 / 3 parallel parsings, the total time 39 / 26 / 16 s.
+8. **Operation** (done). Cleanup by the retention period (`retention.rs`): with `RETENTION_DAYS > 0` a background task at start and then once an hour deletes matches in the statuses `done` and `failed` older than the period; the period is counted from the later of the upload time and the last parsing; matches in the queue and being parsed are not touched; during the cleanup the shared lock is held, so that an upload does not find a duplicate that is about to be deleted. `POST /matches/{id}/reparse`: only for `done` and `failed` and only if the `.dem` is stored (`KEEP_DEM=true`), otherwise `409` with a hint; a full queue gives `503`, and the match stays as it was; a repeated call while the match is in the queue or being parsed gives `409`. A failed repeated parsing does not destroy the previous result: the match stays `done`, `error` gets "the last re-parse failed: …" (the next successful parsing clears it). While a repeated parsing is running, `GET /data` answers `409`. The field `schemaVersion` is added to the list and to the status, so that a client can see matches with the old format and ask to parse them again. The `MAX_MATCHES` limit and the recovery after a restart were made in stages 6 and 2.
+9. **Deployment** (done). `Dockerfile` in the root (built in `rust:1.89-bookworm`, run in `debian:bookworm-slim`, not as root, volume `/data`, the image is 107 MB), `deploy/docker-compose.yml` (the server without a published port and Caddy with HTTPS; `mem_limit`, `stop_grace_period: 60s`), `deploy/Caddyfile` (body limit 1100 MB, body read timeout 30 min), `deploy/.env.example`, instructions in `deploy/README.md`. The liveness check is the subcommand `server healthcheck` (GET `/health` over bare TCP; the image has no curl; 4 tests). Two peculiarities of the build: (1) the demoparser2 build script clones the *current* Steam protobuf definitions (GameTracking-CS2) at every build, so the result would depend on the day of the build; before the build the `Dockerfile` puts the commit `PROTO_COMMIT` in place (the one the parser was checked with), and the script sees an occupied directory and does not overwrite it; (2) the build needs the network, `protoc`, `cmake` and `git`. Checked on Docker Desktop (locally, Caddy over HTTP on `localhost`): the image builds, the container becomes healthy, `/health` is open, `401` without a token, `200` with it; a full match (410 MB) is uploaded through Caddy in 4.4 s and parsed (24 rounds, score 11:13), the container memory after the parsing is 215 MiB; `docker stop` during the parsing of the short demo took 2.1 s: the server gets SIGTERM, the parsing in `spawn_blocking` runs to its end, after a start the match is `done`; the data in the volume survives a restart. Not checked: a real VPS, getting a Let's Encrypt certificate (a domain is needed), work over a real mobile network, stopping by SIGKILL when `stop_grace_period` runs out (the `recover` logic is checked by tests and by a manual check in stage 2).
 
-Дальше, после первой версии: возобновляемая загрузка, SSE для прогресса, несколько токенов, метрики для мониторинга.
+Further, after the first version: resumable uploads, SSE for progress, several tokens, metrics for monitoring.

@@ -1,93 +1,93 @@
-# План II: отмена разбора, чистка, развитие повтора
+# Plan II: cancelling the parsing, cleanup, developing the replay
 
-Составлен после закрытия плана I0-I10 (`ipad-doc.md`, разд. 14). Нумерация этапов новая (N1-N…), чтобы не путать со старым планом. Решения владельца от 2026-11-30 зафиксированы в разд. 1.
+Written after plan I0-I10 was closed (`ipad-doc.md`, sec. 14). The stage numbering is new (N1-N…) so as not to confuse it with the old plan. The owner's decisions of 2026-11-30 are recorded in sec. 1.
 
-## 1. Решения владельца
+## 1. Owner's decisions
 
-- В работу взяты: отмена разбора (N1-N4), чистка (N5-N6), развитие повтора (N7-N8; N9 отменён). **План II выполнен**; отложены N10 и N11.
-- Не берём и забываем: исправления по ручным проверкам как отдельный пункт плана; сеть и сервер (I5 остаётся отменённым, `server/` лежит в репозитории без использования, разд. 8a `ipad-doc.md`). Если ручные проверки на iPad 7 что-то найдут, владелец скажет отдельно.
-- **Отложено, но помним** (на будущее): N10 «Пересмотр таймлайна» (отметки по типам событий, переход к ближайшему убийству, шаг на кадр, повтор отрезка раунда) и N11 «Ещё карты» (нужны картинки радаров и калибровка; сейчас только Mirage и Ancient; зависит от источника и лицензии картинок).
-- **Разрешение менять `parser-core`:** владелец разрешил менять `parser-core` для отмены разбора (N2-N3) и для устранения предупреждений `clippy` (N6). Больше ни для чего без нового подтверждения. Ограничения остаются: формат JSON не меняется, эталон `output_matches_the_reference_json` совпадает побайтно, в `parser-core` нет Tokio, сети и платформенного кода; `docs/format.md`, `docs/measurements.md`, `samples/` и `server/` не трогаем (в `docs/measurements.md` замеры N4 пишутся только с отдельного разрешения).
-- Если в N1 окажется, что внутри прохода прервать разбор нельзя, возвращаемся к обсуждению вариантов с владельцем (не выбираем сами между «отмена за секунды» и форком demoparser2).
-- Ветки `feature/ipad-i5` (закрытый PR №25) и `feature/server-*` не удаляем.
+- Taken into work: cancelling the parsing (N1-N4), cleanup (N5-N6), developing the replay (N7-N8; N9 is cancelled). **Plan II is done**; N10 and N11 are postponed.
+- Not taken and forgotten: fixes after manual checks as a separate item of the plan; the network and the server (I5 stays cancelled, `server/` lies in the repository unused, sec. 8a of `ipad-doc.md`). If manual checks on iPad 7 find something, the owner will say so separately.
+- **Postponed but remembered** (for the future): N10 "Timeline revision" (marks by event type, jump to the nearest kill, frame step, repeating a part of a round) and N11 "More maps" (radar images and calibration are needed; now only Mirage and Ancient; depends on the source and licence of the images).
+- **Permission to change `parser-core`:** the owner allowed changing `parser-core` for cancelling the parsing (N2-N3) and for removing `clippy` warnings (N6). Nothing else without a new confirmation. The limits stay: the JSON format does not change, the reference `output_matches_the_reference_json` matches byte by byte, `parser-core` has no Tokio, network or platform code; `docs/format.md`, `docs/measurements.md`, `samples/` and `server/` are not touched (the N4 measurements go to `docs/measurements.md` only with a separate permission).
+- If N1 shows that the parsing cannot be interrupted inside a pass, we go back to discussing the options with the owner (we do not choose between "cancelling in seconds" and a demoparser2 fork ourselves).
+- The branches `feature/ipad-i5` (closed PR No. 25) and `feature/server-*` are not deleted.
 
-## 2. Процесс
+## 2. Process
 
-Один этап это одна ветка и один PR. Перед push обновляется `summary.md`. Push, PR и merge только после «да» владельца. Проверка на симуляторе и на iPad 7; `CS2AnalyzerUITests` только на симуляторе, `CS2AnalyzerTests` могут идти на устройстве. Перед коммитом: `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` пуст, кроме этапов N2, N3 и N6, где правки `parser-core` ожидаемы (и только в нём).
+One stage is one branch and one PR. `summary.md` is updated before a push. Push, PR and merge only after the owner's "yes". Checks on the simulator and on iPad 7; `CS2AnalyzerUITests` only on the simulator, `CS2AnalyzerTests` may run on the device. Before a commit: `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty, except for stages N2, N3 and N6, where changes of `parser-core` are expected (and only there).
 
-## 3. Блок A. Отмена разбора
+## 3. Block A. Cancelling the parsing
 
-**Исходное состояние.** `parse` читает демку тремя проходами demoparser2: события и ростер, тики игроков, снаряды. Внутри прохода у ядра нет ни хука, ни флага отмены; прогресс сообщается только на границах шагов. Если закрыть лист импорта, разбор в `Task.detached` всё равно дойдёт до конца и займёт память (на полном матче около 850 МБ, около 25 с на iPad 7).
+**Initial state.** `parse` reads the demo in three demoparser2 passes: events and roster, player ticks, projectiles. Inside a pass the core has neither a hook nor a cancel flag; progress is reported only at step boundaries. If the import sheet is closed, the parsing in `Task.detached` still runs to the end and takes memory (about 850 MB on a full match, about 25 s on iPad 7).
 
-- **N1. Исследование: где можно прервать разбор.** Выяснить, даёт ли demoparser2 (версия закреплена в зависимости) точку прерывания внутри прохода: колбэк, итератор по пакетам или ошибку из пользовательского кода. Замерить длительность каждого из трёх проходов на полном матче. Результат: записка с вариантами и оценкой грануляции отмены, PR только с документом, код не пишется.
-  - Вариант 1: флаг отмены проверяется между проходами и в циклах сборки (`extract`, `stats`); отмена срабатывает за секунды.
-  - Вариант 2: прерывание внутри прохода (почти мгновенная отмена); может потребовать форк или патч demoparser2.
-  - Если подходит только вариант 2 или внутри прохода прервать нельзя, остановиться и обсудить с владельцем.
-- **N1b. Вендоринг demoparser2.** По решению владельца вариант B реализуется вендорингом, не форком: `parser` и `csgoproto` лежат в `third_party/demoparser/` (около 2,6 МБ), `parser-core` подключает их через `path`. Без изменения поведения: эталон и все тесты проходят, `Dockerfile` (только сервер) не трогаем. Сделано отдельным PR перед N2.
-- **N2. Отмена в `parser-core`.** **Сделано** (см. `summary.md`, №33). `CancelToken` (`Arc<AtomicBool>`), `ParseError::Cancelled`, токен принимается опционально, публичный API не ломается. Тесты: отмена до старта, между проходами, повторный вызов после отмены; вывод без отмены совпадает побайтно с эталоном. Полный матч: `cargo test --release -p parser-core --test full_match`.
-- **N3. Отмена в `ios-bridge`.** `cs2_cancel_token_new`, `cs2_cancel_token_cancel`, `cs2_cancel_token_free`; `cs2_parse_file` принимает необязательный токен; новый код `Cs2Status::Cancelled` (5); обновляются заголовок cbindgen и тесты FFI. При отмене выходной файл не создаётся (и существующий не перезаписывается). **Сделано** (`summary.md`, №34). Уточнение к исходной формулировке: «двойное освобождение безопасно» в C сделать нельзя, безопасен только `NULL`; двойное освобождение задокументировано как неопределённое поведение. Важно: новые C-функции требуют очистки `ModuleCache.noindex` при сборке (см. `summary.md`).
-- **N4. Отмена в приложении.** Кнопка «Отменить» в `ImportProgressView`, отмена при закрытии листа. `LocalParser` получает токен, `ImportCoordinator` получает состояние `cancelling`. Частичный результат не попадает в `MatchStore`. Тесты на симуляторе, юнит-тесты на устройстве, замер на iPad 7: задержка отмены и пик памяти после неё. **Сделано** (`summary.md`, №35). Отличие: вместо «отмены при закрытии листа» лист нельзя закрыть смахиванием во время разбора, закрыть можно кнопкой «Отменить» (лист не мигает на время отмены).
+- **N1. Research: where the parsing can be interrupted.** Find out whether demoparser2 (its version is pinned in the dependency) gives an interruption point inside a pass: a callback, an iterator over packets or an error from user code. Measure the length of each of the three passes on a full match. Result: a note with the options and an estimate of the cancelling granularity, a PR with the document only, no code is written.
+  - Option 1: the cancel flag is checked between the passes and in the assembly loops (`extract`, `stats`); cancelling works in seconds.
+  - Option 2: an interruption inside a pass (almost instant cancelling); may need a fork or a patch of demoparser2.
+  - If only option 2 fits or a pass cannot be interrupted, stop and discuss with the owner.
+- **N1b. Vendoring demoparser2.** By the owner's decision option B is implemented by vendoring and not by a fork: `parser` and `csgoproto` are in `third_party/demoparser/` (about 2.6 MB), `parser-core` uses them through `path`. No change of behaviour: the reference and all the tests pass, the `Dockerfile` (server only) is not touched. Done as a separate PR before N2.
+- **N2. Cancelling in `parser-core`.** **Done** (see `summary.md`, No. 33). `CancelToken` (`Arc<AtomicBool>`), `ParseError::Cancelled`, the token is optional, the public API does not break. Tests: cancelling before the start, between passes, calling again after cancelling; the output without cancelling matches the reference byte by byte. Full match: `cargo test --release -p parser-core --test full_match`.
+- **N3. Cancelling in `ios-bridge`.** `cs2_cancel_token_new`, `cs2_cancel_token_cancel`, `cs2_cancel_token_free`; `cs2_parse_file` takes an optional token; a new code `Cs2Status::Cancelled` (5); the cbindgen header and the FFI tests are updated. When cancelled, no output file is created (and an existing one is not overwritten). **Done** (`summary.md`, No. 34). A correction to the original wording: "a double free is safe" cannot be done in C, only `NULL` is safe; a double free is documented as undefined behaviour. Important: new C functions require clearing `ModuleCache.noindex` when building (see `summary.md`).
+- **N4. Cancelling in the app.** A "Cancel" button in `ImportProgressView`, cancelling when the sheet is closed. `LocalParser` gets the token, `ImportCoordinator` gets a `cancelling` state. A partial result does not get into `MatchStore`. Tests on the simulator, unit tests on the device, a measurement on iPad 7: cancelling delay and the memory peak after it. **Done** (`summary.md`, No. 35). Difference: instead of "cancelling when the sheet is closed", the sheet cannot be swiped away during the parsing, it can be closed with the "Cancel" button (the sheet does not flicker while cancelling).
 
-## 4. Блок B. Чистка
+## 4. Block B. Cleanup
 
-- **N5. Чистка веток.** Список веток на remote, полностью влитых в `main` (`git branch -r --merged origin/main`), показывается владельцу; удаляются только они, только после «да». `feature/ipad-i5` и `feature/server-*` остаются. Откат без локальной копии невозможен, поэтому список подтверждается заранее.
-- **N6. Предупреждения `clippy` в `parser-core`.** **Сделано** (`summary.md`, №36). Только правки без изменения поведения; эталон остаётся побайтным; цель: `cargo clippy --workspace` без предупреждений в `parser-core`. Делается после N3, чтобы не было конфликтов.
+- **N5. Branch cleanup.** The list of remote branches fully merged into `main` (`git branch -r --merged origin/main`) is shown to the owner; only they are deleted, only after a "yes". `feature/ipad-i5` and `feature/server-*` stay. There is no way back without a local copy, so the list is confirmed beforehand.
+- **N6. `clippy` warnings in `parser-core`.** **Done** (`summary.md`, No. 36). Only changes without a change of behaviour; the reference stays byte-identical; the goal: `cargo clippy --workspace` without warnings in `parser-core`. Done after N3 to avoid conflicts.
 
-## 5. Блок C. Развитие повтора
+## 5. Block C. Developing the replay
 
-Все этапы делаются на текущем формате JSON, `parser-core` не затрагивается.
+All the stages use the current JSON format, `parser-core` is not affected.
 
-- **N7. Слои и фильтры на радаре.** **Сделано** (`summary.md`, №37). Переключатели гранат, бомбы, линий убийств и подписей; фильтр по команде; состояние запоминается в `UserDefaults`.
-- **N7c. Таймер и патроны в приложении.** **Сделано** (`summary.md`, №41, PR №41): значок игрового таймера слева вверху радара, патроны «обойма/запас» на карточке; найдена и исправлена причина неверного запаса (массив `m_pReserveAmmo` в вендоренном парсере); повтор сбрасывается при уходе с экрана, броня рядом с K/D, без линий траекторий гранат.
-- **N7b. Игровые часы и патроны в формате (данные).** Добавлен по просьбе владельца после N7: на карточке игрока нужны обойма и запас, на экране повтора — настоящий внутриигровой таймер (не восстановленный по признакам). Разрешение владельца 2026-12-01 на правки `parser-core`, `docs/format.md` и эталона `samples/test_demo.expected.json.gz` (только для этого). **Сделано** в этой ветке (`summary.md`, №38); интерфейс (таймер в левом углу области радара, патроны в строке инвентаря) идёт следующим этапом после слияния N7 и N7b.
-- **N8. Выбор игроков (изменён владельцем 2026-12-01).** Касание карточки игрока на экране радара «выбирает» его: остальные приглушаются так же, как при слое «одна команда». Касанием других карточек выбор расширяется (выбранными могут быть несколько игроков, приглушённый становится выбранным). Кнопка «Отменить выделение» видна только пока выбран хотя бы один игрок и снимает выбор со всех. Больше ничего в N8 нет (ни карточки с деньгами, ни фильтра событий, ни выбора касанием радара). **Сделано** (`summary.md`, №42); рамка выбранной карточки не меняется (решение владельца), выбор снимается повторным касанием карточки.
-- ~~**N9. Статистика по раундам и игрокам.**~~ Отменён владельцем 2026-12-01: на этом экране не нужен.
+- **N7. Layers and filters on the radar.** **Done** (`summary.md`, No. 37). Switches for grenades, the bomb, kill lines and labels; a team filter; the state is remembered in `UserDefaults`.
+- **N7c. Timer and ammo in the app.** **Done** (`summary.md`, No. 41, PR No. 41): the game timer badge at the top left of the radar, "magazine/reserve" ammo on the card; the reason for a wrong reserve was found and fixed (the `m_pReserveAmmo` array in the vendored parser); the replay resets when the screen is left, armour is next to K/D, no grenade trajectory lines.
+- **N7b. Game clock and ammo in the format (data).** Added at the owner's request after N7: the player card needs the magazine and the reserve, the replay screen needs the real in-game timer (not inferred). The owner's permission of 2026-12-01 to change `parser-core`, `docs/format.md` and the reference `samples/test_demo.expected.json.gz` (only for this). **Done** in this branch (`summary.md`, No. 38); the interface (the timer in the left corner of the radar area, ammo in the inventory row) is the next stage after N7 and N7b are merged.
+- **N8. Player selection (changed by the owner on 2026-12-01).** Touching a player's card on the radar screen "selects" the player: the others are dimmed the same way as with the "one team" layer. Touching other cards extends the selection (several players can be selected, a dimmed one becomes selected). The "Clear selection" button is visible only while at least one player is selected and deselects everybody. There is nothing else in N8 (no card with money, no event filter, no selection by touching the radar). **Done** (`summary.md`, No. 42); the frame of a selected card does not change (owner's decision), the selection is removed by touching the card again.
+- ~~**N9. Statistics by rounds and players.**~~ Cancelled by the owner on 2026-12-01: not needed on this screen.
 
-## 6. Порядок
+## 6. Order
 
-Порядок утверждён владельцем (2026-11-30): **N5, N1, N1b, N2, N3, N4, N6, N7, N8** (N9 отменён). Блок A строго по порядку; один PR за раз.
+The order was approved by the owner (2026-11-30): **N5, N1, N1b, N2, N3, N4, N6, N7, N8** (N9 is cancelled). Block A strictly in order; one PR at a time.
 
-## 7. Юнит-тесты (требование владельца)
+## 7. Unit tests (owner's requirement)
 
-Условия владельца: тест достаточно глубокий и не подгоняется под зелёный результат; при изменении логики меняется и тест; тесты изолированы, чтобы новая логика не ломала несвязанные части приложения. Каждый этап N2-N4 и N7-N8 приносит свои тесты в том же PR. Ниже предлагаемые правила; они начинают действовать после подтверждения плана.
+The owner's conditions: a test is deep enough and is not adjusted to a green result; when the logic changes, the test changes too; tests are isolated so that new logic does not break unrelated parts of the app. Every stage N2-N4 and N7-N8 brings its tests in the same PR. Below are the proposed rules; they come into force after the plan is confirmed.
 
-**Правила для всех тестов**
+**Rules for all tests**
 
-1. **Проверяем поведение, а не реализацию.** Ожидаемое значение берётся из независимого источника: посчитано вручную на маленькой синтетической модели, взято из эталона `samples/test_demo.expected.json.gz` или из спецификации (`docs/format.md`). Запрещено ожидать то, что тест сам же вычислил той же функцией, и ослаблять проверку, чтобы тест прошёл.
-2. **Проверка на «живучесть» теста.** Для каждой новой логики в PR описывается один-два мутанта (например, «убрать проверку флага», «сравнение `<` вместо `<=`»), и тест должен на них падать. Проверяется вручную перед PR, результат записывается в описание PR. Тест, который проходит на сломанной логике, считается бракованным.
-3. **Граничные и отрицательные случаи обязательны:** пустой раунд, игрок без данных тика, мёртвый игрок, нет убийств, отмена до старта и в конце, нулевой лимит, повторный вызов, `null` в C-интерфейсе.
-4. **Изменение логики меняет тест.** Если PR меняет поведение, в описании перечислены изменённые тесты и причина; тесты не удаляются и не расслабляются молча. Исправление бага начинается с теста, который падает на старом коде.
-5. **Изоляция.** Каждый тест создаёт собственное окружение: временный каталог для `MatchStore`, `UserDefaults(suiteName:)` со случайным именем, свой `ErrorLog`; общего глобального состояния и зависимости от порядка запуска нет. Внешние зависимости (парсер, часы, файловая система, токен отмены) внедряются через параметры или протоколы, поэтому логику экрана можно проверять без моста и без демки. Тесты одного компонента не импортируют фикстуры другого: `parser-core` не знает про `ios-bridge`, логика слоёв и фокуса не знает про разбор и кэш.
-6. **Слои проверки.** Логика, которую можно вынести из `View`, живёт в чистых структурах и моделях (`RadarLayers`, `FocusState`, `StatsTable`) и проверяется юнит-тестами. SwiftUI-код проверяется минимальными UI-тестами только на симуляторе; на реальном iPad 7 запускаются только `CS2AnalyzerTests`.
-7. **Два вида данных:** маленькая синтетическая модель, построенная в тесте вручную (быстро, ожидания считаются от руки), и реальная демка из `samples/` как интеграционная проверка; без демки такие тесты пропускаются, как сейчас.
+1. **Check behaviour, not the implementation.** The expected value comes from an independent source: counted by hand on a small synthetic model, taken from the reference `samples/test_demo.expected.json.gz` or from the specification (`docs/format.md`). It is forbidden to expect what the test itself computed with the same function, and to weaken a check so that the test passes.
+2. **Checking that a test is alive.** For every new piece of logic the PR describes one or two mutants (for example, "remove the flag check", "`<` instead of `<=`"), and the test must fail on them. It is checked by hand before the PR, the result is written in the PR description. A test that passes on broken logic is considered defective.
+3. **Boundary and negative cases are mandatory:** an empty round, a player without tick data, a dead player, no kills, cancelling before the start and at the end, a zero limit, a repeated call, `null` in the C interface.
+4. **A change of logic changes the test.** If a PR changes behaviour, the description lists the changed tests and the reason; tests are not removed or relaxed silently. Fixing a bug starts with a test that fails on the old code.
+5. **Isolation.** Every test creates its own environment: a temporary directory for `MatchStore`, `UserDefaults(suiteName:)` with a random name, its own `ErrorLog`; there is no shared global state and no dependence on the order of running. External dependencies (parser, clock, file system, cancel token) are injected through parameters or protocols, so the screen logic can be checked without the bridge and without a demo. Tests of one component do not import fixtures of another: `parser-core` knows nothing about `ios-bridge`, the logic of layers and focus knows nothing about parsing and the cache.
+6. **Layers of checking.** Logic that can be moved out of a `View` lives in pure structures and models (`RadarLayers`, `FocusState`, `StatsTable`) and is checked by unit tests. SwiftUI code is checked by minimal UI tests only on the simulator; on a real iPad 7 only `CS2AnalyzerTests` are run.
+7. **Two kinds of data:** a small synthetic model built in the test by hand (fast, the expected values are counted by hand), and a real demo from `samples/` as an integration check; without the demo such tests are skipped, as now.
 
-**Что именно тестируем по этапам**
+**What exactly is tested by stages**
 
-- **N2 (`parser-core`):** токен отмены, сброшенный до старта, даёт `Cancelled` без вывода; отмена из другого потока посреди разбора прерывает его (без `sleep`-угадывания: токен ставится в колбэке прогресса на конкретном шаге); отмена и успех не влияют друг на друга при повторном использовании; без токена вывод побайтно равен эталону.
-- **N3 (`ios-bridge`):** жизненный цикл токена (создать, отменить, освободить; двойное освобождение и `null` безопасны), статус `Cancelled` вместо ошибки разбора, временный файл не остаётся, обычный вызов без токена работает как раньше (регрессия).
-- **N4 (приложение):** автомат состояний `ImportCoordinator` (`idle`, `parsing`, `cancelling`, `failed`) проверяется на подменном парсере по протоколу; отмена не пишет в `MatchStore` и не пишет ошибку в `ErrorLog`; повторный импорт после отмены работает; закрытие листа вызывает отмену ровно один раз.
-- **N6 (`clippy`):** нет новых тестов, а эталон и все тесты `parser-core` проходят без изменений (доказательство, что поведение не изменилось).
-- **N7 (слои):** какие слои включены после набора переключателей, фильтр команды, сохранение и чтение из изолированного `UserDefaults`, значения по умолчанию и повреждённое сохранённое значение.
-- **N8 (выбор игроков):** выбор, добавление второго и следующих игроков, повторное касание выбранного (снимает выбор одного или нет, как решим при разработке), сброс всех; приглушение невыбранных при непустом выборе и без приглушения при пустом; выбор мёртвого игрока; сброс выбора при смене раунда.
+- **N2 (`parser-core`):** a cancel token set before the start gives `Cancelled` without output; cancelling from another thread in the middle of the parsing interrupts it (without guessing with `sleep`: the token is set in the progress callback at a particular step); cancelling and success do not affect each other on repeated use; without a token the output equals the reference byte by byte.
+- **N3 (`ios-bridge`):** the token life cycle (create, cancel, free; a double free and `null` are safe), the status `Cancelled` instead of a parsing error, no temporary file is left, an ordinary call without a token works as before (regression).
+- **N4 (app):** the `ImportCoordinator` state machine (`idle`, `parsing`, `cancelling`, `failed`) is checked on a replacement parser through a protocol; cancelling does not write to `MatchStore` and does not write an error to `ErrorLog`; importing again after cancelling works; closing the sheet cancels exactly once.
+- **N6 (`clippy`):** no new tests, but the reference and all the `parser-core` tests pass without changes (the proof that the behaviour did not change).
+- **N7 (layers):** which layers are on after a set of switches, the team filter, saving to and reading from an isolated `UserDefaults`, default values and a corrupted saved value.
+- **N8 (player selection):** selecting, adding the second and further players, touching a selected one again (deselects one or not, as decided during the development), clearing all; dimming of the unselected with a non-empty selection and no dimming with an empty one; selecting a dead player; the selection is cleared when the round changes.
 
-## 8. Референс интерфейса радара и статистики
+## 8. Reference of the radar and statistics interface
 
-Референс: скриншот трансляции Dust2, который передал владелец (2026-11-30). Берём компоновку и стиль, а не содержимое.
+Reference: a screenshot of a Dust2 broadcast given by the owner (2026-11-30). We take the layout and the style, not the content.
 
-**Берём**
-- Радар по центру, слева и справа панели команд (CT и T) с цветовым кодом команд (синий и оранжевый); вверху слева название карты крупно.
-- Название команды (текст) над списком игроков.
-- В панели по пять строк игроков: порядковый номер слота (1-5) и ник; тот же номер рисуется рядом с точкой игрока на радаре, чтобы строку можно было сопоставить с точкой.
-- Подпись у точки игрока на радаре (плашка цвета команды, ник).
-- Маркеры бомбовых площадок (A и B) красным на радаре.
-- Пунктир/линия движения и значки оружия у подписей (у AWP, например, значок).
+**Taken**
+- The radar in the centre, team panels (CT and T) on the left and right with the team colour code (blue and orange); the map name in large type at the top left.
+- The team name (text) above the list of players.
+- Five player rows in a panel: the slot number (1-5) and the name; the same number is drawn next to the player's dot on the radar, so that a row can be matched with a dot.
+- A label at the player's dot on the radar (a plate in the team colour, the name).
+- Bomb site markers (A and B) in red on the radar.
+- A dotted/solid line of movement and weapon icons at the labels (the AWP, for example, has an icon).
 
-**Меняем по требованию владельца**
-- Вместо названия позиции игрока (роль, «Flex Rifler», «IGL» и т. п.) показываем **инвентарь и здоровье**: полоса или число hp, текущее оружие, снаряжение (броня и шлем, гранаты, бомба, дефьюз-кит). Источник: массивы `hp` и инвентарь из формата, названия и значки через `WeaponNames`.
+**Changed at the owner's request**
+- Instead of the player's position name (the role, "Flex Rifler", "IGL" and so on) we show the **inventory and health**: a bar or a number for hp, the current weapon, equipment (armour and helmet, grenades, the bomb, the defuse kit). Source: the `hp` arrays and the inventory from the format, names and icons through `WeaponNames`.
 
-**Не добавляем (зачёркнуто на референсе)**
-- Логотип и название турнира, логотип организатора, надписи про период статистики («последние месяцы»), блок «недавняя форма» (W/L), проценты побед и счёт серий, счётчик зрителей. Фотографии игроков тоже не нужны: данных для них нет.
+**Not added (crossed out in the reference)**
+- The tournament logo and name, the organizer's logo, captions about the statistics period ("last months"), the "recent form" block (W/L), win percentages and series scores, the viewer counter. Player photos are not needed either: there is no data for them.
 
-**Изображения.** Логотипы команд и фото в приложение не добавляем. Если для интерфейса понадобится генерировать какое-либо изображение (иконки, фоны, плашки), я сначала спрошу вашего согласия: что именно и зачем. Пока планируем обходиться системными SF Symbols и отрисовкой в SwiftUI.
+**Images.** Team logos and photos are not added to the app. If the interface needs any generated image (icons, backgrounds, plates), I will first ask for your consent: what exactly and why. For now we plan to get by with system SF Symbols and SwiftUI drawing.
 
-**Как это ложится на этапы.** N7 даёт слои и каркас компоновки (панели команд, подписи у точек, переключатели). N8 даёт выбор игроков касанием карточек. N9 (экран статистики) отменён.
+**How this maps to the stages.** N7 gives the layers and the frame of the layout (team panels, labels at the dots, switches). N8 gives player selection by touching cards. N9 (a statistics screen) is cancelled.

@@ -1,112 +1,112 @@
-# Парсер демок CS2 на Rust: спецификация
+# CS2 demo parser in Rust: specification
 
-parser-core это Rust-библиотека, которая читает файл .dem и возвращает компактный JSON со всем, что нужно приложению для плавного 2D-повтора матча. Одна и та же библиотека работает и на сервере, и на iPad.
+parser-core is a Rust library that reads a .dem file and returns compact JSON with everything the app needs for a smooth 2D replay of a match. The same library works both on the server and on an iPad.
 
-## 1. Цель и границы первой версии
+## 1. Goal and limits of the first version
 
-В первой версии парсер работает со всеми игроками сразу, без выбора одного. В первую версию входят также статистика по игрокам, экономика (деньги, закупка, инвентарь) и положение брошенной бомбы. Фильтр по одному игроку остаётся за приложением.
+In the first version the parser works with all the players at once, without choosing one. The first version also includes player statistics, economy (money, buys, inventory) and the position of a dropped bomb. Filtering by one player is left to the app.
 
-Парсер отвечает только за разбор: на входе файл .dem, на выходе структуры с serde. Никакой сети, никакого веб-фреймворка, никакого кода под iOS внутри библиотеки.
+The parser is responsible only for parsing: a .dem file in, serde structures out. No network, no web framework, no iOS code inside the library.
 
-## 2. Что парсер достаёт
+## 2. What the parser extracts
 
-Снимок каждого игрока на каждый четвёртый тик, это около 16 кадров в секунду при 64 тиках в секунду:
+A snapshot of every player at every fourth tick, which is about 16 frames a second at 64 ticks a second:
 
-- позиция X, Y, Z;
-- угол обзора по горизонтали (yaw) и по вертикали (pitch);
-- команда (T или CT);
-- здоровье, ноль означает мёртв;
-- текущее оружие.
+- position X, Y, Z;
+- horizontal (yaw) and vertical (pitch) view angles;
+- team (T or CT);
+- health, zero means dead;
+- current weapon.
 
-Гранаты:
+Grenades:
 
-- типы: дымовая, осколочная, световая, огонь (зажигательная и коктейль Молотова не различаются), наживка;
-- кто бросил, тик броска, тик взрыва или окончания действия;
-- траектория полёта: позиции X, Y, Z на каждом тике, пока граната в воздухе (полёт короткий, размер мал);
-- излом траектории после удара о стену или пол виден по самой траектории: отдельного события отскока в демках CS2 нет, поэтому точки пишутся на каждом тике (а не через 4), и отскоки не выделяются;
-- у дыма и зажигательной гранаты: тик начала, тик конца и позиция области.
+- types: smoke, HE, flash, fire (incendiary and Molotov are not told apart), decoy;
+- who threw it, the tick of the throw, the tick of the explosion or of the end of the effect;
+- flight trajectory: positions X, Y, Z in every tick while the grenade is in the air (the flight is short, the size is small);
+- the bend of the trajectory after a hit on a wall or the floor is visible from the trajectory itself: CS2 demos have no separate bounce event, so points are written in every tick (and not every 4), and bounces are not singled out;
+- for smoke and fire: the start tick, the end tick and the position of the area.
 
-Бомба:
+Bomb:
 
-- тик и позиция установки, кто установил;
-- чем закончилось (взрыв или разминирование), тик конца, кто разминировал;
-- положение брошенной бомбы до установки: трек позиции с шагом 4 тика, события выброса и подбора (тик, игрок, позиция).
+- the tick and position of the plant, who planted it;
+- how it ended (explosion or defuse), the end tick, who defused it;
+- the position of a dropped bomb before the plant: a position track with a step of 4 ticks, drop and pickup events (tick, player, position).
 
-Экономика (на игрока в раунде):
+Economy (per player per round):
 
-- деньги на каждом снимке;
-- инвентарь списком смен: броня, шлем, набор сапёра, гранаты;
-- потрачено за закупку.
+- money in every snapshot;
+- inventory as a list of changes: armour, helmet, defuse kit, grenades;
+- money spent in the buy time.
 
-Статистика (по игроку за матч и по раундам): убийства, смерти, помощь, урон, процент хедшотов, ADR, KAST, помощь флешкой. Считается по событиям, новых данных из демки не требует.
+Statistics (per player for the match and for every round): kills, deaths, assists, damage, headshot percentage, ADR, KAST, flash assists. Counted from the events, no new data from the demo is needed.
 
-События матча:
+Match events:
 
-- начало и конец раунда с победившей стороной;
-- тик заморозки раунда и тик начала действий;
-- убийства: убийца, жертва, оружие, хедшот, признак убийства через стену или дым;
-- урон;
-- ослепление игрока световой гранатой.
+- start and end of a round with the winning side;
+- the tick of the freeze time and the tick when the action starts;
+- kills: killer, victim, weapon, headshot, wallbang or through-smoke flag;
+- damage;
+- a player blinded by a flashbang.
 
-## 3. Формат JSON
+## 3. JSON format
 
-Читаемость глазами не важна, поэтому формат компактный: массивы чисел вместо объектов-снимков. Поле `schemaVersion` обязательно, чтобы формат можно было менять без поломок.
+Readability by eye does not matter, so the format is compact: arrays of numbers instead of snapshot objects. The field `schemaVersion` is mandatory so that the format can change without breakage.
 
-Верхний уровень: `schemaVersion`, `map`, `tickRate`, `players`, `weapons`, `rounds`.
+Top level: `schemaVersion`, `map`, `tickRate`, `players`, `weapons`, `rounds`.
 
-- `players`: список с индексом, steamId, именем и `finalTeam` (команда в конце матча). Стороны меняются на полувремени, поэтому команда игрока в каждом раунде хранится в самом раунде (`teams`).
-- `weapons`: словарь названий оружия, в данных используются только номера.
-- `rounds`: список раундов, у каждого номер, тики начала и конца, победившая сторона, общий массив `ticks` с шагом 4, данные игроков, `grenades`, `bomb`, `events`.
+- `players`: a list with the index, steamId, name and `finalTeam` (the team at the end of the match). Teams swap at half-time, so a player's team in every round is stored in the round itself (`teams`).
+- `weapons`: a dictionary of weapon names, the data uses only numbers.
+- `rounds`: a list of rounds, each with its number, start and end ticks, the winning side, a shared `ticks` array with a step of 4, player data, `grenades`, `bomb`, `events`.
 
-Данные игрока в раунде: отдельные массивы одной длины с `ticks`: `x`, `y`, `z`, `yaw`, `pitch`, `hp`. Индекс в массиве совпадает с индексом в `ticks`. Координаты целыми числами в десятых долях игровой единицы, углы целыми десятыми градуса, здоровье целым числом 0 до 100. Оружие хранится списком смен: пары из индекса снимка и номера оружия.
+Player data in a round: separate arrays of the same length as `ticks`: `x`, `y`, `z`, `yaw`, `pitch`, `hp`. The index in an array matches the index in `ticks`. Coordinates are whole numbers in tenths of a game unit, angles are whole tenths of a degree, health is a whole number from 0 to 100. Weapons are stored as a list of changes: pairs of a snapshot index and a weapon number.
 
-Граната это объект в списке `grenades` с полями `type`, `thrower`, `throwTick`, `endTick` и массивами `ticks`, `x`, `y`, `z` для траектории. Бомба это объект `bomb` с полями `plantTick`, `x`, `y`, `z`, `planter`, `endTick`, `endType`, `defuser`.
+A grenade is an object in the `grenades` list with the fields `type`, `thrower`, `throwTick`, `endTick` and the arrays `ticks`, `x`, `y`, `z` for the trajectory. The bomb is an object `bomb` with the fields `plantTick`, `x`, `y`, `z`, `planter`, `endTick`, `endType`, `defuser`.
 
-События (убийства, раунды, ослепления, урон) хранятся отдельными небольшими списками, в каждой записи есть тик.
+Events (kills, rounds, blinds, damage) are stored as separate small lists, every entry has a tick.
 
-## 4. Как парсер работает
+## 4. How the parser works
 
-Порядок работы такой: прочитать заголовок демки (карта, частота тиков), разбить матч на раунды по событиям начала и конца, пройти по тикам с шагом 4 и снять состояние каждого игрока, отдельно собрать события и гранаты, затем собрать всё в структуры и сериализовать в JSON.
+The order of work: read the demo header (map, tick rate), split the match into rounds by the start and end events, go through the ticks with a step of 4 and record the state of every player, collect events and grenades separately, then assemble everything into structures and serialize to JSON.
 
-Парсер строится на ядре demoparser2. Ядро принимает `&[u8]`, поэтому настоящего потокового чтения нет: файл отображается в память через mmap (страницы вытесняются системой). Хватит ли этого для iPad с 3 ГБ памяти, проверяется на этапе 9.
+The parser is built on the demoparser2 core. The core takes `&[u8]`, so there is no real streaming: the file is mapped into memory with mmap (the system evicts the pages). Whether this is enough for an iPad with 3 GB of memory is checked in stage 9.
 
-Публичный интерфейс библиотеки (`lib.rs`): `parse_file(path, progress)` и `parse_bytes(&[u8], progress)` возвращают `Match` или `ParseError`; `to_json`, `write_json` и `parse_file_to_json` дают компактный JSON. Колбэк прогресса необязателен и нужен и серверу, и индикатору в приложении. Ядро не даёт хука внутри прохода, поэтому колбэк вызывается на границах шагов (события, игроки, гранаты, сборка), `percent` монотонный от 0 до 100. Мусорный ввод возвращает ошибку, а не падает: проверяется сигнатура демки, паники ядра перехватываются (встраивающий код не должен использовать `panic = "abort"`).
+Public interface of the library (`lib.rs`): `parse_file(path, progress)` and `parse_bytes(&[u8], progress)` return `Match` or `ParseError`; `to_json`, `write_json` and `parse_file_to_json` give compact JSON. The progress callback is optional and is needed both by the server and by the indicator in the app. The core gives no hook inside a pass, so the callback is called at step boundaries (events, players, grenades, assembly), `percent` grows monotonically from 0 to 100. Junk input returns an error and does not crash: the demo signature is checked, panics of the core are caught (embedding code must not use `panic = "abort"`).
 
-## 5. Структура крейта
+## 5. Crate structure
 
-Папка `parser-core/` внутри Cargo workspace:
+The `parser-core/` folder inside the Cargo workspace:
 
-- `Cargo.toml` зависимости: parser из demoparser2, serde, serde\_json.
-- `src/lib.rs` публичный интерфейс.
-- `src/parse_demo.rs` работа с ядром demoparser2: события и тики.
-- `src/extract.rs` превращает сырые данные в структуры: раунды, снимки, гранаты, бомба.
-- `src/models.rs` структуры с Serialize и Deserialize, они же описание JSON-контракта.
-- `src/error.rs` типы ошибок.
-- `tests/` тесты на маленькой демке и сравнение с эталонным JSON из `samples/`.
+- `Cargo.toml`, dependencies: parser from demoparser2, serde, serde\_json.
+- `src/lib.rs`, the public interface.
+- `src/parse_demo.rs`, work with the demoparser2 core: events and ticks.
+- `src/extract.rs` turns raw data into structures: rounds, snapshots, grenades, the bomb.
+- `src/models.rs`, structures with Serialize and Deserialize, which are also the description of the JSON contract.
+- `src/error.rs`, error types.
+- `tests/`, tests on a small demo and a comparison with the reference JSON from `samples/`.
 
-Правила: никаких зависимостей от Axum, Tokio и платформенного кода. Парсинг синхронный и тяжёлый по процессору, а вызывающая сторона сама решает, в каком потоке его запускать.
+Rules: no dependencies on Axum, Tokio or platform code. Parsing is synchronous and CPU-heavy, and the caller decides on which thread to run it.
 
-## 6. Известные риски
+## 6. Known risks
 
-- Формат демок CS2 меняется после обновлений игры: обновляй зависимость demoparser2 и храни тестовые демки в `samples/`.
-- Эталон сделан по полной 58 МБ демке, которой нет в git; маленькая демка для CI отсутствует (в репозитории demoparser2 такой нет). Тесты на демке пропускаются без неё. Если нужен CI, нужна маленькая демка (или Git LFS).
-- Размер JSON: полный матч (24 раунда) дал 19,2 МБ (3,3 МБ в gzip), вдвое меньше прежней оценки в 30-40 МБ. Время разбора на Mac 9 с, footprint 350 МБ; на iPad 7 измерено (этап 10 ниже) — около 25 с, footprint 750-850 МБ. Подробности в `docs/measurements.md`.
-- Между снимками граната летит по дуге, а рисуются прямые отрезки, поэтому дуга будет слегка угловатой. Интерполяцию добавляем позже, если это будет заметно.
-- Плавность движения игроков на 16 кадрах в секунду нужно проверить глазами в приложении, интерполяция положения и угла (через 360 градусов по кратчайшему пути) откладывается.
+- The CS2 demo format changes after game updates: update the demoparser2 dependency and keep test demos in `samples/`.
+- The reference is made from the full 58 MB demo, which is not in git; there is no small demo for CI (the demoparser2 repository has none). Tests on the demo are skipped without it. If CI is needed, a small demo (or Git LFS) is needed.
+- JSON size: the full match (24 rounds) gave 19.2 MB (3.3 MB in gzip), half of the previous estimate of 30-40 MB. The parsing time on a Mac is 9 s, the footprint 350 MB; on iPad 7 it is measured (stage 10 below): about 25 s, footprint 750-850 MB. Details are in `docs/measurements.md`.
+- Between snapshots a grenade flies in an arc, but straight segments are drawn, so the arc will be slightly angular. Interpolation is added later if this is noticeable.
+- The smoothness of player movement at 16 frames a second has to be checked by eye in the app; interpolation of the position and the angle (across 360 degrees by the shortest way) is postponed.
 
-- Последнее убийство раунда приходит на тик `round_end`, а последний снимок не позже `endTick`, поэтому в `hp` оно не видно. Приложение рисует такие смерти по списку `events.kills`, а не только по `hp`.
-- Названия оружия в событиях (`ak47`, `hegrenade`, `world`) это внутренние имена игры, а в инвентаре и активном оружии (`AK-47`, `High Explosive Grenade`) отображаемые. В словаре `weapons` это разные записи. Статистике это не мешает (она от оружия не зависит), но приложению, если оно сравнивает оружие из событий с оружием в руках, нужна явная таблица соответствия: прямое сравнение id не работает. Тут же: `healthDmg` в `damage` сырой и может превышать остаток здоровья; `stats.rs` режет его по предыдущему hp жертвы.
-- События после `endTick` последнего раунда отбрасываются: это завершение демки («убийства миром» при отключении игроков).
+- The last kill of a round comes at the `round_end` tick, and the last snapshot is not later than `endTick`, so it is not visible in `hp`. The app draws such deaths by the `events.kills` list and not only by `hp`.
+- Weapon names in events (`ak47`, `hegrenade`, `world`) are the game's internal names, and those in the inventory and the active weapon (`AK-47`, `High Explosive Grenade`) are display names. In the `weapons` dictionary they are different entries. This does not affect the statistics (they do not depend on the weapon), but if the app compares a weapon from events with the weapon in hand, it needs an explicit matching table: comparing ids directly does not work. Also: `healthDmg` in `damage` is raw and may exceed the health left; `stats.rs` caps it by the victim's previous hp.
+- Events after `endTick` of the last round are dropped: it is the end of the demo ("kills by the world" when the players disconnect).
 
-## 7. План разработки парсера
+## 7. Parser development plan
 
-1. Создать Cargo workspace и крейт parser-core, подключить demoparser2.
-2. Прочитать заголовок и вывести карту, частоту тиков и список игроков.
-3. Разбить матч на раунды по событиям.
-4. Снимать позиции, углы, здоровье, команду и оружие с шагом 4 тика.
-5. Добавить убийства, бомбу (включая брошенную) и остальные события.
-6. Добавить гранаты с траекториями (точка на каждом тике).
-7. Добавить статистику по игрокам (считается по событиям, `stats.rs`; обрезка урона по остатку здоровья, см. риски).
-8. Собрать компактный JSON, зафиксировать формат в `docs/format.md`, положить эталон в `samples/` (сделано: сжатый полный JSON тестовой демки, отдельной маленькой демки нет, см. ниже).
-9. Тесты и замеры: размер файла, время и память на реальной демке (сделано на короткой демке и на полном матче, см. `docs/measurements.md`).
-10. Проверка расхода памяти (mmap вместо потокового чтения) на iPad седьмого поколения. **Сделано** (этап I10 приложения, через `ios-bridge`): время и пиковая резидентная память на короткой демке и на полном матче — `docs/measurements.md` разд. «iPad 7».
+1. Create a Cargo workspace and the parser-core crate, connect demoparser2.
+2. Read the header and print the map, the tick rate and the list of players.
+3. Split the match into rounds by events.
+4. Record positions, angles, health, team and weapon with a step of 4 ticks.
+5. Add kills, the bomb (including a dropped one) and the other events.
+6. Add grenades with trajectories (a point in every tick).
+7. Add player statistics (counted from the events, `stats.rs`; damage capped by the health left, see the risks).
+8. Assemble compact JSON, fix the format in `docs/format.md`, put a reference into `samples/` (done: the compressed full JSON of the test demo, there is no separate small demo, see below).
+9. Tests and measurements: file size, time and memory on a real demo (done on the short demo and on a full match, see `docs/measurements.md`).
+10. Check the memory use (mmap instead of streaming) on an iPad of the seventh generation. **Done** (stage I10 of the app, through `ios-bridge`): the time and the peak resident memory on the short demo and on a full match are in `docs/measurements.md`, section "iPad 7".
