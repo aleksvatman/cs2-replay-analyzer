@@ -204,7 +204,7 @@ All the documents of the repository are translated into English without changing
 
 ### N11: more maps
 
-The owner added radar images of 16 more maps: Italy, Office, Anubis, Cache, Cobblestone, Dogtown, Dust, Dust 2, Edin, Inferno, Jura, Lake, Nuke, Overpass, Train and Vertigo. Each got a calibration (`Resources/Maps/<map>.json`); the images stay out of git. The numbers of 11 maps come from the game files, the other five from public sources, checked against the outline of the images. Known limits (details in `Resources/Maps/README.md`): the lower levels of Nuke, Train and Vertigo are drawn on the upper picture; Lake is calibrated for the Workshop map used since April 2026; the local Cobblestone picture is the incomplete of the game's two. There are no demos of these maps, so the player positions on them are not checked. The code did not change. Tests: 221 unit tests (+2) and 12 UI tests on the simulator.
+The owner added radar images of 16 more maps: Italy, Office, Anubis, Cache, Cobblestone, Dogtown, Dust, Dust 2, Edin, Inferno, Jura, Lake, Nuke, Overpass, Train and Vertigo. Each got a calibration (`Resources/Maps/<map>.json`); the images stay out of git. The numbers of 11 maps come from the game files, the other five from public sources, checked against the outline of the images. Known limits (details in `Resources/Maps/README.md`): the lower levels of Nuke, Train and Vertigo are drawn on the upper picture; Lake is calibrated for the Workshop map used since April 2026. There are no demos of these maps, so the player positions on them are not checked. The code did not change. Tests: 221 unit tests (+2) and 12 UI tests on the simulator.
 
 ## What is left
 
