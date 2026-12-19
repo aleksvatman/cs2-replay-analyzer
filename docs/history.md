@@ -159,3 +159,7 @@ A `README.md` with screenshots, build instructions and a list of documents. The 
 ### No. 53 (PR No. 53): the server is removed
 
 By the owner's decision everything about the server is removed, because the app does not use it: the crate `server/`, `deploy/`, `Dockerfile`, `.dockerignore`, its specification and measurements, the network plan in `docs/ipad-doc.md`. The parser, the bridge and the app did not change (only comments). The older entries above and the plans in `docs/archive/` still mention the server as a record of the past; the code is in the git history.
+
+### No. 54 (PR No. 54): plan V, possible improvements
+
+`docs/improvement-plan.md`: what could be improved, found by reading the code, with sizes, a recommended order and what is needed from the owner. Nothing from it is started; documentation only.

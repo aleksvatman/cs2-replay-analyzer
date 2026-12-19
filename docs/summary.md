@@ -66,6 +66,7 @@ The first estimate for iPad 7 was 40-55 s with a footprint of about 350 MB; meas
 
 ## What is left
 
+- Possible improvements by priority, not started: `docs/improvement-plan.md` (plan V).
 - Postponed by the owner: N10 (timeline), see `docs/archive/next-plan.md`. Of N11 (more maps) the lower levels of Nuke, Train and Vertigo are left.
 - Not checked: overtime and pauses (neither of the two demos has them), maps other than Mirage and Ancient (there are no demos of them).
 - There is no small demo for CI (it or Git LFS is needed).

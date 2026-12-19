@@ -71,4 +71,5 @@ The app tests run from Xcode (`⌘U`) on a simulator. Demos are too large for gi
 | [parser-doc.md](docs/parser-doc.md) | Specification of the parser |
 | [format.md](docs/format.md) | JSON format |
 | [measurements.md](docs/measurements.md) | Time and memory |
+| [improvement-plan.md](docs/improvement-plan.md) | Possible improvements, not started |
 | [archive/](docs/archive) | Finished plans and research |
