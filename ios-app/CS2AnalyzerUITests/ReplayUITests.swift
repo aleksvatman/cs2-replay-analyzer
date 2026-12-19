@@ -163,6 +163,35 @@ final class ReplayUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, "Элементов: 1")
     }
 
+    /// Штрих от самого края экрана: пока открыто рисование, жесты «назад» и выезда списка отключены;
+    /// после закрытия инструмента «назад» от края снова работает.
+    func testEdgeSwipeIsBlockedOnlyWhileDrawing() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let toggle = app.buttons["replay-draw-toggle"]
+        let play = app.buttons["replay-play-pause"]
+        func swipeFromEdge(_ x: Double) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+                .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+
+        toggle.tap()
+        for x in [0.0, 0.005, 0.01] {
+            swipeFromEdge(x)
+            XCTAssertTrue(play.exists, "штрих от x=\(x) увёл с экрана раунда")
+            XCTAssertFalse(matchListIsVisible(app), "штрих от x=\(x) открыл список матчей")
+        }
+
+        toggle.tap()
+        swipeFromEdge(0)
+        XCTAssertTrue(play.waitForNonExistence(timeout: 3), "после рисования жест «назад» снова работает")
+    }
+
     /// Рисунок на карте переживает поворот; снимки для проверки глазами (место на карте, легенда).
     func testDrawingSurvivesRotationAndTheLegend() throws {
         let app = XCUIApplication()

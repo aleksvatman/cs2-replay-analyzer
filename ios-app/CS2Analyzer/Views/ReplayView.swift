@@ -149,6 +149,7 @@ struct ReplayView: View {
                 .accessibilityLabel("Обозначения")
             }
         }
+        .background { EdgeSwipeBlocker(isBlocking: isDrawing).accessibilityHidden(true) }
         .inspector(isPresented: $showLegend) {
             legend
                 .padding()
