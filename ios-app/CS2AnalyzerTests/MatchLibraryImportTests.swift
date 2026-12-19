@@ -32,7 +32,8 @@ final class MatchLibraryImportTests: XCTestCase {
         XCTAssertEqual(summary.map, "de_mirage")
         XCTAssertEqual(summary.roundsCount, 10)
         XCTAssertTrue(library.items.contains { $0.id == summary.id })
-        XCTAssertNotNil(library.match(for: summary.id))
+        let opened = try await library.match(for: summary.id)
+        XCTAssertEqual(opened.rounds.count, 10)
 
         // Повторный импорт той же демки не должен снова звать мост — только проверить
         // кэш (`MatchStore`, разд. 9 `ipad-doc.md`) и обновить `lastOpenedAt`.
@@ -60,7 +61,9 @@ final class MatchLibraryImportTests: XCTestCase {
     func testCancelledBeforeStartThrowsCancelledAndStoresNothing() async throws {
         let junk = try makeJunkFile() // демка не нужна: отмена срабатывает до обращения к мосту
         let library = makeIsolatedLibrary()
+        await library.load()
         let itemsBefore = library.items
+        XCTAssertEqual(itemsBefore.count, 2)
         let token = ParseCancellation()
         token.cancel()
         var progressCalls = 0
@@ -96,7 +99,9 @@ final class MatchLibraryImportTests: XCTestCase {
             throw XCTSkip("samples/test_demo.dem отсутствует (не в git)")
         }
         let library = makeIsolatedLibrary()
+        await library.load()
         let itemsBefore = library.items
+        XCTAssertEqual(itemsBefore.count, 2)
         let tempFilesBefore = leftoverImportTempFiles()
         let token = ParseCancellation()
         var stages: [ParseStage] = []

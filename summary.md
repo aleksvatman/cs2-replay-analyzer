@@ -190,6 +190,10 @@ Every text the user can see is in English: screens, weapon names, round end reas
 
 Players are grouped by team in two coloured tables, one line per player: opening duels, rounds with 2+ kills, KAST, clutches won, kills (headshots), assists (flash assists), deaths (traded), ADR; on the round screen damage instead of ADR and a check mark for KAST. On the map screen a team is named by the side it started on, the side swap and players who join later are handled. The tick numbers are gone from both screens; the score and the round list are unchanged. In a narrow window only the main columns stay. Opening duels, clutches and traded deaths are counted in the app (`Domain/Scoreboard.swift`) from the kills, so nothing has to be parsed again; the rules are in `interface-plan.md`, section 2, and may differ slightly from HLTV. Tests: 212 unit tests (+18 `ScoreboardTests`) and 12 UI tests (+1) on the simulator; six logic mutants are killed.
 
+### Plan IV, stage U3 (`feature/loading-state`): loading indicators
+
+The app used to show an empty screen at launch until two bundled matches were decoded on the main thread. Now `MatchLibrary.load()` does it in the background and the list shows "Loading matches…"; a cached match is also read in the background (`MatchOpener`), with "Loading match…" meanwhile and an error text if it cannot be opened. A late result of the previous selection is dropped. Imports and deletions no longer decode the bundled matches again. Release build on iPad 7, three launches: the first frame appears after 0.32-0.36 s instead of 5.6-6.2 s; the list is ready after 5.7-6.1 s, the same as before. Tests: 219 unit tests (+7) and 12 UI tests on the simulator, 212 unit tests on iPad 7 (7 more are skipped without the demo); five mutants are killed. Opening a cached match with the indicator has not been checked by hand on the iPad.
+
 ## Что осталось
 
 - Дальше по плану II (`next-plan.md`): отмена разбора, чистка, слои/фокус/статистика повтора; отложено N10 (таймлайн) и N11 (ещё карты).

@@ -3,6 +3,7 @@ import SwiftUI
 struct MatchListView: View {
     let items: [MatchSummary]
     let loadErrors: [String]
+    let isLoading: Bool
     @Binding var selection: String?
     let onImportTapped: () -> Void
     let onSettingsTapped: () -> Void
@@ -38,7 +39,9 @@ struct MatchListView: View {
             }
         }
         .overlay {
-            if items.isEmpty && loadErrors.isEmpty {
+            if isLoading && items.isEmpty {
+                LoadingView(title: "Loading matches…")
+            } else if items.isEmpty && loadErrors.isEmpty {
                 ContentUnavailableView(
                     "No matches yet",
                     systemImage: "tray",
@@ -72,6 +75,7 @@ private struct MatchRow: View {
                 MatchSummary(id: "1", map: "de_mirage", scoreT: 11, scoreCT: 13, roundsCount: 24, playersCount: 10),
             ],
             loadErrors: [],
+            isLoading: false,
             selection: .constant(nil),
             onImportTapped: {},
             onSettingsTapped: {}
