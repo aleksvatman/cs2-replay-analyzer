@@ -24,7 +24,7 @@ Reference: `samples/test_demo.expected.json.gz` (the full JSON of the test demo,
 
 Before every push of a branch for a PR, update `docs/summary.md` (the current state: what is implemented, tests, measurements, what is left) and add an entry about the PR to the end of `docs/history.md`. Commit both in the same branch before the push, also in PRs with documentation only. If the PR changes what the user sees, the build or the layout of the repository, update `README.md` too.
 
-Finished plans and research are in `docs/archive/` and are not updated. The rules for unit tests (`docs/archive/next-plan.md`, sec. 7) stay in force.
+`docs/improvement-plan.md` is a list of possible improvements: a stage is started only after the owner chooses it. Finished plans and research are in `docs/archive/` and are not updated. The rules for unit tests (`docs/archive/next-plan.md`, sec. 7) stay in force.
 
 Do not change `parser-core/`, `samples/`, `docs/format.md` and `docs/measurements.md` without the owner's confirmation: first describe what to change and why, and wait. Before a commit check that `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty.
 
