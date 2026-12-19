@@ -10,7 +10,7 @@ struct MatchListView: View {
     var body: some View {
         List(selection: $selection) {
             if !loadErrors.isEmpty {
-                Section("Не удалось загрузить") {
+                Section("Could not load") {
                     ForEach(loadErrors, id: \.self) { error in
                         Text(error)
                             .font(.caption)
@@ -22,27 +22,27 @@ struct MatchListView: View {
                 MatchRow(item: item).tag(item.id)
             }
         }
-        .navigationTitle("Матчи")
+        .navigationTitle("Matches")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(action: onImportTapped) {
-                    Label("Добавить демку", systemImage: "plus")
+                    Label("Add demo", systemImage: "plus")
                 }
-                .accessibilityLabel("Добавить демку")
+                .accessibilityLabel("Add demo")
             }
             ToolbarItem(placement: .primaryAction) {
                 Button(action: onSettingsTapped) {
-                    Label("Настройки", systemImage: "gearshape")
+                    Label("Settings", systemImage: "gearshape")
                 }
-                .accessibilityLabel("Настройки")
+                .accessibilityLabel("Settings")
             }
         }
         .overlay {
             if items.isEmpty && loadErrors.isEmpty {
                 ContentUnavailableView(
-                    "Матчей пока нет",
+                    "No matches yet",
                     systemImage: "tray",
-                    description: Text("Нажмите «+», чтобы разобрать демку на устройстве.")
+                    description: Text("Tap “+” to parse a demo on this device.")
                 )
             }
         }
@@ -56,7 +56,7 @@ private struct MatchRow: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(item.map)
                 .font(.headline)
-            Text("\(item.scoreT) : \(item.scoreCT) · \(item.roundsCount) раундов · \(item.playersCount) игроков")
+            Text("\(item.scoreT) : \(item.scoreCT) · \(item.roundsCount) rounds · \(item.playersCount) players")
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }

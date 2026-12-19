@@ -5,12 +5,13 @@ import Foundation
 enum RoundReason {
     static func description(_ code: Int) -> String {
         switch code {
-        case 1: return "Взрыв бомбы"
-        case 7: return "Бомба разминирована"
-        case 8: return "Уничтожены все T"
-        case 9: return "Уничтожены все CT"
-        case 18: return "Сдача CT"
-        default: return "Код \(code)"
+        case 1: return "Bomb exploded"
+        case 7: return "Bomb defused"
+        case 8: return "All T eliminated"
+        case 9: return "All CT eliminated"
+        case 12: return "Time ran out"
+        case 18: return "CT surrendered"
+        default: return "Code \(code)"
         }
     }
 }

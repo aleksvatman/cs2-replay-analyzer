@@ -6,7 +6,7 @@ enum DemoAccessError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .coordinatorFailed(let message): return "Не удалось прочитать файл: \(message)"
+        case .coordinatorFailed(let message): return "Could not read the file: \(message)"
         }
     }
 }

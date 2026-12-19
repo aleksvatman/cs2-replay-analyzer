@@ -21,10 +21,10 @@ final class ReplayUITests: XCTestCase {
         // Раздел "Раунды" идёт после сводки и списка игроков — на части экранов строка
         // раунда оказывается ниже видимой области, на других видна сразу; прокручиваем
         // только если понадобится (`tapRow` сам решает).
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
         attach(app, name: "03-round-summary")
 
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         attach(app, name: "04-replay")
         // Образец разобран с игровым таймером и патронами (этап N7b): таймер на экране, у карточек патроны.
@@ -42,13 +42,47 @@ final class ReplayUITests: XCTestCase {
         }
     }
 
+    /// Every screen is in English whatever the device language is: no Cyrillic label except player names.
+    func testInterfaceHasNoRussianText() throws {
+        let app = XCUIApplication()
+        app.launchArguments += ["-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"]
+        app.launch()
+        assertNoCyrillic(app, screen: "match list")
+        app.buttons["Settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 3))
+        assertNoCyrillic(app, screen: "settings")
+        attach(app, name: "settings")
+        app.swipeDown(velocity: .fast)
+
+        // de_ancient: all the player names are in Latin letters.
+        tapRow(app, startingWith: "de_ancient")
+        assertNoCyrillic(app, screen: "map info")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        assertNoCyrillic(app, screen: "round info")
+        tapRow(app, startingWith: "Replay")
+        waitForRadarScreen(app)
+        assertNoCyrillic(app, screen: "replay")
+        app.buttons["Legend"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Timeline marks"].waitForExistence(timeout: 3))
+        assertNoCyrillic(app, screen: "legend")
+        attach(app, name: "legend")
+    }
+
+    private func assertNoCyrillic(_ app: XCUIApplication, screen: String, line: UInt = #line) {
+        let found = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label MATCHES '(?s).*[А-Яа-яЁё].*' OR value MATCHES '(?s).*[А-Яа-яЁё].*'"))
+        let labels = found.allElementsBoundByIndex.prefix(5).map(\.label)
+        // The status bar belongs to the system and is not part of the app's tree.
+        XCTAssertEqual(labels, [], "Russian text on the \(screen) screen", line: line)
+    }
+
     /// Касание карточки выбирает игрока: появляется «Отменить выделение», он снимает выбор со всех.
     func testTappingCardsSelectsPlayersAndClearButtonResetsThem() throws {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         let clear = app.buttons["replay-clear-selection"]
         XCTAssertFalse(clear.exists, "без выбора кнопки нет")
@@ -74,8 +108,8 @@ final class ReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         let play = app.buttons["replay-play-pause"]
         let toggle = app.buttons["replay-draw-toggle"]
@@ -86,7 +120,7 @@ final class ReplayUITests: XCTestCase {
         toggle.tap()
         XCTAssertTrue(undo.waitForExistence(timeout: 2))
         XCTAssertFalse(undo.isEnabled)
-        XCTAssertEqual(play.label, "Пауза", "открытие инструмента не ставит на паузу")
+        XCTAssertEqual(play.label, "Pause", "открытие инструмента не ставит на паузу")
 
         // Штрих по радару и штрих, начатый на карточке.
         func drag(_ from: CGVector, _ to: CGVector) {
@@ -94,25 +128,25 @@ final class ReplayUITests: XCTestCase {
                 .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
         }
         drag(CGVector(dx: 0.4, dy: 0.4), CGVector(dx: 0.6, dy: 0.5))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+        XCTAssertEqual(toggle.value as? String, "Elements: 1")
         let card = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'")).firstMatch
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertEqual(toggle.value as? String, "Элементов: 2", "касание карточки рисует точку")
+        XCTAssertEqual(toggle.value as? String, "Elements: 2", "касание карточки рисует точку")
         XCTAssertFalse(app.buttons["replay-clear-selection"].exists, "и не выбирает игрока")
         attach(app, name: "drawing-two-strokes")
 
         // Управление повтором работает при открытом инструменте и не оставляет следов.
         play.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        XCTAssertEqual(play.label, "Воспроизвести")
-        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        XCTAssertEqual(play.label, "Play")
+        XCTAssertEqual(toggle.value as? String, "Elements: 2")
 
         app.buttons["drawing-clear"].tap()
-        XCTAssertEqual(toggle.value as? String, "Элементов: 0")
+        XCTAssertEqual(toggle.value as? String, "Elements: 0")
         undo.tap()
-        XCTAssertEqual(toggle.value as? String, "Элементов: 2", "очистка отменяется")
+        XCTAssertEqual(toggle.value as? String, "Elements: 2", "очистка отменяется")
         undo.tap()
-        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+        XCTAssertEqual(toggle.value as? String, "Elements: 1")
 
         app.buttons["drawing-style"].tap()
         XCTAssertTrue(app.buttons["drawing-color-green"].waitForExistence(timeout: 2))
@@ -125,7 +159,7 @@ final class ReplayUITests: XCTestCase {
         drag(CGVector(dx: 0.6, dy: 0.35), CGVector(dx: 0.4, dy: 0.55))
         attach(app, name: "drawing-styled-stroke")
         let drawn = toggle.value as? String
-        XCTAssertEqual(drawn, "Элементов: 2")
+        XCTAssertEqual(drawn, "Elements: 2")
 
         toggle.tap()
         XCTAssertFalse(undo.waitForExistence(timeout: 1))
@@ -135,10 +169,10 @@ final class ReplayUITests: XCTestCase {
         XCTAssertEqual(toggle.value as? String, drawn)
         attach(app, name: "drawing-closed")
 
-        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Раунд")).firstMatch.tap()
-        tapRow(app, startingWith: "Повтор")
+        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Round")).firstMatch.tap()
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
-        XCTAssertEqual(toggle.value as? String, "Элементов: 0", "после ухода с экрана рисунка нет")
+        XCTAssertEqual(toggle.value as? String, "Elements: 0", "после ухода с экрана рисунка нет")
     }
 
     /// Штрих от левой границы карточек не должен уводить с экрана раунда или открывать список
@@ -147,8 +181,8 @@ final class ReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         let toggle = app.buttons["replay-draw-toggle"]
         toggle.tap()
@@ -160,7 +194,7 @@ final class ReplayUITests: XCTestCase {
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         XCTAssertTrue(app.buttons["replay-play-pause"].exists)
         XCTAssertFalse(matchListIsVisible(app))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+        XCTAssertEqual(toggle.value as? String, "Elements: 1")
     }
 
     /// Штрих от самого края экрана: пока открыто рисование, жесты «назад» и выезда списка отключены;
@@ -169,8 +203,8 @@ final class ReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         let toggle = app.buttons["replay-draw-toggle"]
         let play = app.buttons["replay-play-pause"]
@@ -198,8 +232,8 @@ final class ReplayUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         let toggle = app.buttons["replay-draw-toggle"]
         toggle.tap()
@@ -213,7 +247,7 @@ final class ReplayUITests: XCTestCase {
 
         XCUIDevice.shared.orientation = .landscapeLeft
         RunLoop.current.run(until: Date().addingTimeInterval(2))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        XCTAssertEqual(toggle.value as? String, "Elements: 2")
         XCTAssertTrue(app.buttons["ToggleSidebar"].exists, "кнопка списка матчей на месте")
         attach(app, name: "drawing-landscape")
         app.buttons["replay-legend-toggle"].tap()
@@ -227,8 +261,8 @@ final class ReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'")).firstMatch.tap()
@@ -257,12 +291,12 @@ final class ReplayUITests: XCTestCase {
         drag(CGVector(dx: 0.25, dy: 0.4), CGVector(dx: 0.45, dy: 0.5))
         use("circle")
         drag(CGVector(dx: 0.55, dy: 0.4), CGVector(dx: 0.75, dy: 0.5))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 3")
+        XCTAssertEqual(toggle.value as? String, "Elements: 3")
         attach(app, name: "shapes")
 
         // Под пальцем: вертикальный проход через линию вырезает кусок, элементов столько же.
         // Касание ластика выбирает его и сразу открывает его настройки.
-        let wholeObject = app.buttons["Объект целиком"]
+        let wholeObject = app.buttons["Whole object"]
         func closePopover() {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
             XCTAssertTrue(wholeObject.waitForNonExistence(timeout: 2))
@@ -273,9 +307,9 @@ final class ReplayUITests: XCTestCase {
         XCTAssertFalse(app.buttons["drawing-color-green"].exists)
         closePopover()
         XCTAssertTrue(app.buttons["drawing-tool-eraser"].isSelected)
-        XCTAssertEqual(toggle.value as? String, "Элементов: 3", "закрытие настроек ничего не стирает")
+        XCTAssertEqual(toggle.value as? String, "Elements: 3", "закрытие настроек ничего не стирает")
         drag(CGVector(dx: 0.5, dy: 0.27), CGVector(dx: 0.5, dy: 0.33))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 3")
+        XCTAssertEqual(toggle.value as? String, "Elements: 3")
         attach(app, name: "erased-partially")
 
         // Объект целиком: касание левой стороны квадрата убирает его.
@@ -292,10 +326,10 @@ final class ReplayUITests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
         XCTAssertTrue(app.buttons["drawing-color-green"].waitForNonExistence(timeout: 2))
         drag(CGVector(dx: 0.22, dy: 0.44), CGVector(dx: 0.28, dy: 0.44))
-        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        XCTAssertEqual(toggle.value as? String, "Elements: 2")
         attach(app, name: "erased-object")
         app.buttons["drawing-undo"].tap()
-        XCTAssertEqual(toggle.value as? String, "Элементов: 3", "стирание отменяется")
+        XCTAssertEqual(toggle.value as? String, "Elements: 3", "стирание отменяется")
     }
 
     /// Ушли с радара во время воспроизведения: повтор останавливается и сбрасывается, при новом
@@ -304,24 +338,24 @@ final class ReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         let play = app.buttons["replay-play-pause"]
         XCTAssertTrue(play.waitForExistence(timeout: 8))
         play.tap()
-        XCTAssertEqual(play.label, "Пауза", "воспроизведение пошло")
+        XCTAssertEqual(play.label, "Pause", "воспроизведение пошло")
         RunLoop.current.run(until: Date().addingTimeInterval(2.0))
 
         // Назад к сводке раунда (кнопка «назад» в панели навигации ведёт на «Раунд 1»).
-        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Раунд")).firstMatch
+        let back = app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Round")).firstMatch
         XCTAssertTrue(back.waitForExistence(timeout: 3))
         back.tap()
         XCTAssertFalse(app.buttons["replay-play-pause"].waitForExistence(timeout: 2), "экран радара закрыт")
 
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Replay")
         let again = app.buttons["replay-play-pause"]
         XCTAssertTrue(again.waitForExistence(timeout: 8))
-        XCTAssertEqual(again.label, "Воспроизвести", "повтор не продолжил играть")
+        XCTAssertEqual(again.label, "Play", "повтор не продолжил играть")
         let value = app.sliders.firstMatch.normalizedSliderPosition
         XCTAssertLessThan(value, 0.02, "повтор начался с начала раунда")
     }
@@ -334,8 +368,8 @@ final class ReplayUITests: XCTestCase {
         app.launch()
         RunLoop.current.run(until: Date().addingTimeInterval(1.0))
         tapRow(app, startingWith: "de_mirage")
-        tapRow(app, startingWith: "Раунд 3,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 3,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         XCTAssertTrue(app.sliders.firstMatch.waitForExistence(timeout: 8), "повтор не открылся")
         XCTAssertFalse(matchListIsVisible(app), "в портрете список не показан")
 
@@ -364,8 +398,8 @@ final class ReplayUITests: XCTestCase {
         app.launch()
 
         tapRow(app, startingWith: "de_ancient")
-        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
-        tapRow(app, startingWith: "Повтор")
+        tapRow(app, startingWith: "Round 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Replay")
         waitForRadarScreen(app)
         attach(app, name: "ancient-radar")
     }
@@ -375,8 +409,8 @@ final class ReplayUITests: XCTestCase {
     private func waitForRadarScreen(_ app: XCUIApplication) {
         // Заголовка «Повтор — раунд N» больше нет; экран повтора узнаём по кнопке воспроизведения.
         let playButton = app.buttons["replay-play-pause"]
-        let missingImageWarning = app.staticTexts["Нет картинки радара"]
-        let missingCalibrationWarning = app.staticTexts["Нет калибровки радара"]
+        let missingImageWarning = app.staticTexts["No radar image"]
+        let missingCalibrationWarning = app.staticTexts["No radar calibration"]
         XCTAssertTrue(
             playButton.waitForExistence(timeout: 5)
             || missingImageWarning.waitForExistence(timeout: 1)

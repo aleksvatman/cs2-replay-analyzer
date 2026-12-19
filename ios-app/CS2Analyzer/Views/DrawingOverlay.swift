@@ -171,14 +171,14 @@ extension DrawingColor {
 
     var title: String {
         switch self {
-        case .red: return "Красный"
-        case .orange: return "Оранжевый"
-        case .yellow: return "Жёлтый"
-        case .green: return "Зелёный"
-        case .cyan: return "Голубой"
-        case .purple: return "Фиолетовый"
-        case .white: return "Белый"
-        case .black: return "Чёрный"
+        case .red: return "Red"
+        case .orange: return "Orange"
+        case .yellow: return "Yellow"
+        case .green: return "Green"
+        case .cyan: return "Cyan"
+        case .purple: return "Purple"
+        case .white: return "White"
+        case .black: return "Black"
         }
     }
 }

@@ -186,10 +186,9 @@
 			};
 			buildConfigurationList = A1000000000000000000000F /* Build configuration list for PBXProject "CS2Analyzer" */;
 			compatibilityVersion = "Xcode 14.0";
-			developmentRegion = ru;
+			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
-				ru,
 				en,
 				Base,
 			);

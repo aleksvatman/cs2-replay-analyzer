@@ -175,9 +175,16 @@
 ### №43 (PR №43, слит): план III, этап D1: рисование поверх повтора, перо
 
 План: `drawing-plan.md`. Кнопка «Рисование» на экране повтора включает режим, в котором палец рисует поверх радара и карточек; повтор при этом не останавливается. Палитра в центре навигационной панели: стиль (8 цветов, непрозрачность, толщина), «Отменить действие», «Очистить всё» (тоже отменяется). Рисунок привязан к карте и переживает поворот и открытие легенды, остаётся после закрытия инструмента и исчезает при выходе с экрана раунда. Пока инструмент открыт, системные жесты от левого края («назад», список матчей) отключены, иначе штрих от края закрывал раунд (решение владельца). Новые файлы `DrawingBoard`, `DrawingOverlay`, `DrawingToolbar`, `EdgeSwipeBlocker`; из старых изменён только `ReplayView`. Тесты: 174 юнит-теста (+13 `DrawingBoardTests`), 9 UI-тестов (+4) на симуляторе; пять мутантов логики убиты. Проверено на iPad 7: юнит-тесты прошли (167, ещё 7 пропущены без демки), плавность и поведение Release-сборки владелец проверил вручную.
-### №44 (PR №44, открыт): план III, этап D2: фигуры и ластик
+
+### №44 (PR №44, слит): план III, этап D2: фигуры и ластик
 
 В палитре добавлены прямая, квадрат и круг (контур, стороны равны) и ластик в двух режимах: под пальцем (вырезает только задетое) или объект целиком; настройки ластика (режим, размер) открываются касанием его кнопки, под пальцем виден его кружок. Одно движение ластика это один шаг отмены, движение мимо рисунка шагом не считается. Исправлена ошибка D1: на время рисования пропадала кнопка списка матчей (`presentsWithGesture = false` прячет и её), теперь отключаются только сами жесты. Тесты: 191 юнит-тест (+17) и 10 UI-тестов (+1) на симуляторе, 183 юнит-теста на iPad 7 (ещё 7 пропущены без демки); пять мутантов логики убиты. Движение ластика по 40 длинным линиям: около 10 мс на iPad 7 в debug. Фигуры и ластик владелец проверил на iPad 7 вручную.
+
+### Plan IV, stage U1 (`feature/english-ui`): the interface is in English
+
+Plan IV (map and round screens, English, loading state) is in `interface-plan.md`. New entries of this file are written in English; the older ones are translated in stage U5.
+
+Every text the user can see is in English: screens, weapon names, round end reasons, errors, the error log, VoiceOver labels. The project's development region is `en`, so system buttons and size units are English on any device language. Round end code 12 used to be shown as a bare code, now it is "Time ran out". No logic changed. Tests: 194 unit tests (+3 `InterfaceTextTests`) and 11 UI tests (+1: no Cyrillic label on any screen with the device language set to Russian) on the simulator.
 
 ## Что осталось
 

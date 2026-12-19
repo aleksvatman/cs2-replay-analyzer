@@ -70,6 +70,6 @@ final class ErrorLog {
     static func redactingPaths(_ message: String) -> String {
         guard let regex = try? NSRegularExpression(pattern: #"\S*/\S+/\S+"#) else { return message }
         let range = NSRange(message.startIndex..., in: message)
-        return regex.stringByReplacingMatches(in: message, range: range, withTemplate: "<путь скрыт>")
+        return regex.stringByReplacingMatches(in: message, range: range, withTemplate: "<path hidden>")
     }
 }

@@ -30,7 +30,7 @@ struct TeamPanelView: View {
     var selection = PlayerSelection()
     var onSelect: (Int) -> Void = { _ in }
 
-    private var accessibilityTitle: String { panel.team == .ct ? "Контр-террористы" : "Террористы" }
+    private var accessibilityTitle: String { panel.team == .ct ? "Counter-Terrorists" : "Terrorists" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -208,14 +208,14 @@ private struct PlayerRowView: View {
     }
 
     private var accessibilityText: String {
-        let score = "убийств \(row.kills), смертей \(row.deaths)"
-        guard row.isAlive else { return "\(row.slot). \(row.name), мёртв, \(score)" }
-        var parts = ["\(row.slot). \(row.name)", "здоровье \(row.hp)", score]
-        if let weapon = row.activeWeapon { parts.append("в руках \(weapon)") }
-        if let ammo = row.ammo { parts.append("патронов в обойме \(ammo.clip), в запасе \(ammo.reserve)") }
-        if row.armor > 0 { parts.append("броня \(row.armor)") }
-        if row.hasBomb { parts.append("несёт бомбу") }
-        if let money = row.money { parts.append("денег \(money)") }
+        let score = "kills \(row.kills), deaths \(row.deaths)"
+        guard row.isAlive else { return "\(row.slot). \(row.name), dead, \(score)" }
+        var parts = ["\(row.slot). \(row.name)", "health \(row.hp)", score]
+        if let weapon = row.activeWeapon { parts.append("holding \(weapon)") }
+        if let ammo = row.ammo { parts.append("ammo in magazine \(ammo.clip), in reserve \(ammo.reserve)") }
+        if row.armor > 0 { parts.append("armor \(row.armor)") }
+        if row.hasBomb { parts.append("carrying the bomb") }
+        if let money = row.money { parts.append("money \(money)") }
         return parts.joined(separator: ", ")
     }
 }

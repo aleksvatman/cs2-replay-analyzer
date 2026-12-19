@@ -63,18 +63,18 @@ enum WeaponNames {
         "scar20": Entry(display: "SCAR-20", icon: .gun),
         "g3sg1": Entry(display: "G3SG1", icon: .gun),
         // Гранаты
-        "hegrenade": Entry(display: "HE-граната", icon: .grenade),
-        "flashbang": Entry(display: "Флешбанг", icon: .grenade),
-        "smokegrenade": Entry(display: "Дымовая граната", icon: .grenade),
-        "molotov": Entry(display: "Молотов", icon: .grenade),
-        "incgrenade": Entry(display: "Зажигательная", icon: .grenade),
-        "decoy": Entry(display: "Муляж", icon: .grenade),
+        "hegrenade": Entry(display: "HE Grenade", icon: .grenade),
+        "flashbang": Entry(display: "Flashbang", icon: .grenade),
+        "smokegrenade": Entry(display: "Smoke Grenade", icon: .grenade),
+        "molotov": Entry(display: "Molotov", icon: .grenade),
+        "incgrenade": Entry(display: "Incendiary Grenade", icon: .grenade),
+        "decoy": Entry(display: "Decoy Grenade", icon: .grenade),
         // Холодное оружие и прочее
-        "knife": Entry(display: "Нож", icon: .knife),
-        "taser": Entry(display: "Электрошокер (Zeus x27)", icon: .gun),
+        "knife": Entry(display: "Knife", icon: .knife),
+        "taser": Entry(display: "Zeus x27", icon: .gun),
         "c4": Entry(display: "C4", icon: .grenade),
         // Не оружие игрока
-        "world": Entry(display: "Мир (падение, взрыв)", icon: .world),
+        "world": Entry(display: "World (fall, explosion)", icon: .world),
     ]
 
     /// Человекочитаемое имя по внутреннему имени события (`ak47`) или по имени из

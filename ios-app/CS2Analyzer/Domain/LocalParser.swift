@@ -25,11 +25,11 @@ enum LocalParserError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidArgument(let message): return "Неверный путь к файлу: \(message)"
-        case .io(let message): return "Ошибка чтения или записи: \(message)"
-        case .parseFailed(let message): return "Не удалось разобрать демку: \(message)"
-        case .internalError(let message): return "Внутренняя ошибка моста: \(message)"
-        case .cancelled: return "Разбор отменён"
+        case .invalidArgument(let message): return "Invalid file path: \(message)"
+        case .io(let message): return "Read or write error: \(message)"
+        case .parseFailed(let message): return "Could not parse the demo: \(message)"
+        case .internalError(let message): return "Internal bridge error: \(message)"
+        case .cancelled: return "Parsing cancelled"
         }
     }
 }
@@ -79,7 +79,7 @@ enum LocalParser {
         }
 
         guard status != 0 else { return }
-        let message = Self.takeLastError() ?? "неизвестная ошибка"
+        let message = Self.takeLastError() ?? "unknown error"
         switch status {
         case 1: throw LocalParserError.invalidArgument(message)
         case 2: throw LocalParserError.io(message)
