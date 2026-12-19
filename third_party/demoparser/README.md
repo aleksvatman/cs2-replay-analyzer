@@ -3,7 +3,7 @@
 Vendored copy of the `parser` and `csgoproto` crates from https://github.com/LaihoE/demoparser
 (MIT, see `LICENSE`), commit `ea9a82bff5118d97de64d9384837294e210e5739`. Used by `parser-core` as
 path dependencies. The crates are not published on crates.io, and the project needs to change
-them (cancelling a parse, stage N2 of `next-plan.md`).
+them (cancelling a parse, stage N2 of `docs/archive/next-plan.md`).
 
 ## Differences from upstream
 

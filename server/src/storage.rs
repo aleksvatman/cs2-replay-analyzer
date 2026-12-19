@@ -1,4 +1,4 @@
-//! Match files on disk (`server-doc.md`, section 9).
+//! Match files on disk (`docs/server-doc.md`, section 9).
 //!
 //! Layout: `DATA_DIR/<id>/{meta.json, match.dem, match.json.gz}`. `<id>` is a hyphenated
 //! UUID v4; any other string is rejected before it can reach a path. Every write goes to a

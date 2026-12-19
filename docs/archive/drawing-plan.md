@@ -1,6 +1,6 @@
 # Plan III: drawing over the replay
 
-Written 2026-12-19 after plan II (`next-plan.md`) was closed. The new version adds one thing: drawing over the radar and the statistics cards while watching a round. The rest of the app does not change; any change outside the list below needs the owner's confirmation before it is implemented.
+Written 2026-12-19 after plan II (`docs/archive/next-plan.md`) was closed. The new version adds one thing: drawing over the radar and the statistics cards while watching a round. The rest of the app does not change; any change outside the list below needs the owner's confirmation before it is implemented.
 
 ## 1. Owner's decisions
 
@@ -21,10 +21,10 @@ Written 2026-12-19 after plan II (`next-plan.md`) was closed. The new version ad
 
 ## 3. Stages
 
-One stage is one branch and one PR; push, PR and merge after the owner's "yes". Test rules: `next-plan.md`, sec. 7.
+One stage is one branch and one PR; push, PR and merge after the owner's "yes". Test rules: `docs/archive/next-plan.md`, sec. 7.
 
-- **D1. Mode, pen, style** (`feature/drawing-pen`). **Done** and checked on iPad 7 (`summary.md`, plan III).
-- **D2. Shapes and eraser** (`feature/drawing-shapes-eraser`). Line, square, circle, both eraser modes. **Done** (`summary.md`, plan III); the unit tests passed on iPad 7, the owner checked the shapes and the eraser on it by hand.
+- **D1. Mode, pen, style** (`feature/drawing-pen`). **Done** and checked on iPad 7 (`docs/summary.md`, plan III).
+- **D2. Shapes and eraser** (`feature/drawing-shapes-eraser`). Line, square, circle, both eraser modes. **Done** (`docs/summary.md`, plan III); the unit tests passed on iPad 7, the owner checked the shapes and the eraser on it by hand.
 
 ## 4. Gestures from the left screen edge
 

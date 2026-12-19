@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Settings (stage I6, `ipad-doc.md` sec. 11): cache size limit, manual deletion of
+/// Settings (stage I6, `docs/ipad-doc.md` sec. 11): cache size limit, manual deletion of
 /// cached matches, diagnostics. Without online parsing (sec. 8a) there is no source choice and
 /// there are no server settings.
 struct SettingsView: View {

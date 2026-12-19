@@ -6,7 +6,7 @@ struct ErrorLogEntry: Codable, Identifiable {
     let message: String
 }
 
-/// Import error log for diagnostics (stage I6, `ipad-doc.md` sec. 11): the last entries
+/// Import error log for diagnostics (stage I6, `docs/ipad-doc.md` sec. 11): the last entries
 /// are on disk (`Application Support/error-log.json`), `SettingsView` has a copy button.
 /// Paths to the user's files (a demo chosen in Files) are removed before writing:
 /// the copied log must not contain them.

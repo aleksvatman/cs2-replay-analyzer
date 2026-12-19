@@ -25,7 +25,7 @@ One repository, three main parts: the shared parser library, the server and the 
 
 The main idea: all the parsing logic is in the parser-core library, which knows nothing about the server or iOS. It is called in two ways: by a server on Axum and Tokio, and later by the iPad app through the ios-bridge bridge. Stack: Rust (stable), the parser on the demoparser2 core (the crate parser), serde and serde\_json for JSON.
 
-Rules for parser-core: no network input or output, no dependencies on Axum and Tokio, a file path or a byte stream in, serde structures out. Then it can be built both for the server and for iOS without changes. The structure of `parser-core/` is described in `parser-doc.md`; the structure of the `server/` folder, the API routes, the parsing queue, storage, security, deployment and the server development stages are described in `server-doc.md`.
+Rules for parser-core: no network input or output, no dependencies on Axum and Tokio, a file path or a byte stream in, serde structures out. Then it can be built both for the server and for iOS without changes. The structure of `parser-core/` is described in `docs/parser-doc.md`; the structure of the `server/` folder, the API routes, the parsing queue, storage, security, deployment and the server development stages are described in `docs/server-doc.md`.
 
 Parsing is CPU-heavy, so on the server it runs through spawn\_blocking in Tokio, and on the iPad in a background task, so that the interface does not freeze. `parser-core` already has a progress callback (`Progress`): it is needed both by the server and by the indicator in the app. What to extract from a demo: the header (map, length), the events round\_start, round\_end, player\_death, player\_hurt, bomb\_planted, bomb\_defused, and snapshots of the state of all players with a step of 4 ticks. A detailed list of fields is below.
 
@@ -65,9 +65,9 @@ In Swift this turns into Codable structures with arrays of Int and Float. To dra
 
 ## 5. The iPad app (Swift, SwiftUI)
 
-The detailed specification of the app, the `ios-bridge` bridge and stages I0-I10 is in `ipad-doc.md`; below is a short summary.
+The detailed specification of the app, the `ios-bridge` bridge and stages I0-I10 is in `docs/ipad-doc.md`; below is a short summary.
 
-**The owner's decision of 2026-11-13 (`ipad-doc.md`, sec. 8a): the app does no online parsing through the server**, only local parsing on the device through `ios-bridge`. The paragraph below describes the original plan with two sources; it is no longer relevant and is kept for history.
+**The owner's decision of 2026-11-13 (`docs/ipad-doc.md`, sec. 8a): the app does no online parsing through the server**, only local parsing on the device through `ios-bridge`. The paragraph below describes the original plan with two sources; it is no longer relevant and is kept for history.
 
 Stack: Swift 5.9 or newer, SwiftUI, Codable, URLSession, MVVM architecture. The minimum is iPadOS 17. The data source is hidden behind the DemoSource protocol with two implementations: LocalParser (a Rust library on the device, works offline) and RemoteParser (upload to the server). The user chooses the mode in the settings, and the app may suggest local parsing if there is no network.
 
@@ -103,18 +103,18 @@ On an iPad it is convenient to use NavigationSplitView: matches and rounds on th
 
 ## 7. Stages of work
 
-The app stages (5-9, 11-13) are detailed in `ipad-doc.md`, sec. 14 (stages I0-I10).
+The app stages (5-9, 11-13) are detailed in `docs/ipad-doc.md`, sec. 14 (stages I0-I10).
 
 1. Preparation. Download a couple of your own demos, install Xcode and Rust with rustup, create a repository.
 2. Parser. Create a Cargo workspace and the parser-core library, extract kills and rounds from one demo and print them to the console with a small test program.
 3. JSON contract. Describe the format, get a file for one demo, put it in `samples/`.
-4. API. Wrap the parser in Axum, add uploading and serving JSON, check with curl (detailed stages: `server-doc.md`, sec. 17).
+4. API. Wrap the parser in Axum, add uploading and serving JSON, check with curl (detailed stages: `docs/server-doc.md`, sec. 17).
 5. App skeleton. Codable models, decoding a JSON example from the resources, a list of rounds.
 6. Network. Connect APIClient (RemoteParser), uploading a demo and downloading the data.
 7. Statistics. A table of players: kills, deaths, damage, headshots.
 8. Round replay. The map radar, player dots by ticks, a time slider, kill events.
 9. Polishing. Cache, network errors, a processing indicator, icons.
-10. Server deployment. One static binary or Docker, a VPS, HTTPS, an upload size limit (details: `server-doc.md`, sec. 15).
+10. Server deployment. One static binary or Docker, a VPS, HTTPS, an upload size limit (details: `docs/server-doc.md`, sec. 15).
 11. Bridge for iOS. Build ios-bridge as a static library for iOS and the simulator (targets aarch64-apple-ios and aarch64-apple-ios-sim), describe the C interface with a header, package it into an XCFramework.
 12. Local parsing. Implement LocalParser in Swift: choosing a .dem file, calling the library in a background task, a progress indicator, saving the JSON to the cache.
 13. Offline mode. A source switch in the settings (local or server), an automatic fallback to local parsing without a network, measurements of memory and time on a real iPad.
@@ -125,7 +125,7 @@ The app stages (5-9, 11-13) are detailed in `ipad-doc.md`, sec. 14 (stages I0-I1
 - The demo format changes after game updates, so update the demoparser2 dependency in Cargo.toml and keep test demos.
 - Start with one map, for example de\_mirage, and calibrate the radar for it.
 - First make the app on a ready JSON example without waiting for the server: this way both stages go in parallel.
-- Add authorization, at least with a simple token, before opening the server to the internet (details and the other server risks: `server-doc.md`, sec. 11 and 16).
+- Add authorization, at least with a simple token, before opening the server to the internet (details and the other server risks: `docs/server-doc.md`, sec. 11 and 16).
 
 ## 9. What comes after the first version
 

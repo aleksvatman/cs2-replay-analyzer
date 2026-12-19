@@ -1,6 +1,6 @@
 import CoreGraphics
 
-/// Converts game coordinates to pixels of the radar image (`ipad-doc.md` sec. 6):
+/// Converts game coordinates to pixels of the radar image (`docs/ipad-doc.md` sec. 6):
 /// `px = (x - posX) / scale`, `py = (posY - y) / scale`.
 struct RadarProjection {
     let calibration: RadarCalibration

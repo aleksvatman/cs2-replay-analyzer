@@ -1,6 +1,6 @@
 import Foundation
 
-/// Radar calibration of one map (stage I3, `ipad-doc.md` sec. 6). The numbers are `pos_x`,
+/// Radar calibration of one map (stage I3, `docs/ipad-doc.md` sec. 6). The numbers are `pos_x`,
 /// `pos_y`, `scale` from the game's `resource/overviews/<map>.txt` (HLTV overview format),
 /// see `Resources/Maps/README.md` for where they come from and how to add a radar image.
 struct RadarCalibration: Codable, Equatable {

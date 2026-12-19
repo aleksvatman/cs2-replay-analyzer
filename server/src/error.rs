@@ -1,5 +1,5 @@
 //! One error type for the whole API. Every error becomes
-//! `{"error": {"code": "...", "message": "..."}}` (see `server-doc.md`, section 5).
+//! `{"error": {"code": "...", "message": "..."}}` (see `docs/server-doc.md`, section 5).
 
 use axum::http::{header, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};

@@ -1,6 +1,6 @@
 # Axum server: specification
 
-The server accepts a `.dem` file, parses it with the `parser-core` library and gives the app ready compact JSON. It is a thin wrapper: all the parsing logic lives in `parser-core`. General project plan: `plan.md`, JSON format: `docs/format.md`, parser specification: `parser-doc.md`.
+The server accepts a `.dem` file, parses it with the `parser-core` library and gives the app ready compact JSON. It is a thin wrapper: all the parsing logic lives in `parser-core`. General project plan: `docs/archive/plan.md`, JSON format: `docs/format.md`, parser specification: `docs/parser-doc.md`.
 
 ## 1. Goal and limits of the first version
 
@@ -155,13 +155,13 @@ Manual checks: a full match of 410 MB with `curl`, the server memory under 2-3 p
 - Memory: parallel parsings add up; keep the semaphore and the container limit.
 - Disk: demos are large; `KEEP_DEM=false`, a retention period and the `MAX_MATCHES` limit are needed.
 - The demo format changes after game updates: an update of `demoparser2` may bring a new event format (as with the strings in `round_end`); old matches need parsing again, so the `.dem` is worth keeping while the space is not needed.
-- Overtime and pauses are not checked by the parser (see `summary.md`): the server must serve such matches as they are and not crash on a parser error.
+- Overtime and pauses are not checked by the parser (see `docs/summary.md`): the server must serve such matches as they are and not crash on a parser error.
 - A slow upload over a mobile network: resuming or repeating is needed on the app's side; a resumable upload (in parts) is not in the first version.
 - There is no CI with a demo: the server's integration tests on a demo are run locally.
 
 ## 17. Server development stages
 
-Every stage: a separate branch from a fresh `main`, a PR after a confirmation, `summary.md` is updated before the `push`, `parser-core` is not changed (the rule from section 2).
+Every stage: a separate branch from a fresh `main`, a PR after a confirmation, `docs/summary.md` is updated before the `push`, `parser-core` is not changed (the rule from section 2).
 
 1. **Skeleton** (done). The `server` crate in the workspace, configuration from the environment, `GET /health`, an error type with a single format, logging, graceful shutdown. The dependency on `parser-core` is added in stage 4, when the parsing appears. Start: `cargo run -p server`, tests: `cargo test -p server`.
 2. **Storage** (done). `storage.rs`: the match directory, `meta.json`, atomic writes (a temporary file, `fsync`, `rename`), the id as UUID v4 (any other string is rejected before a path is built), scanning at start (`recover`: extra `.tmp` files are deleted, `queued`/`parsing` with a stored demo go back to `queued`, without a demo they become `failed`). The methods are synchronous; call them from handlers inside `spawn_blocking` when large files are touched. The parsing progress is not written to `meta.json`.

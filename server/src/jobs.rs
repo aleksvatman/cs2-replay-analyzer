@@ -1,4 +1,4 @@
-//! The parse queue (`server-doc.md`, sections 6 and 7).
+//! The parse queue (`docs/server-doc.md`, sections 6 and 7).
 //!
 //! A job is one match id. At most `MAX_PARALLEL_PARSES` jobs parse at the same time (a
 //! semaphore; tokio hands permits out in arrival order), the rest wait. At most

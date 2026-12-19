@@ -1,4 +1,4 @@
-//! HTTP server around `parser-core`. See `server-doc.md` for the full specification.
+//! HTTP server around `parser-core`. See `docs/server-doc.md` for the full specification.
 
 pub mod api;
 pub mod auth;

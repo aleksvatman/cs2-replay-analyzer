@@ -1,4 +1,4 @@
-//! Deletes old matches (`RETENTION_DAYS`, `server-doc.md`, section 9).
+//! Deletes old matches (`RETENTION_DAYS`, `docs/server-doc.md`, section 9).
 //!
 //! Only finished matches (`done`, `failed`) are removed; one that is waiting or being parsed
 //! is never touched. The age counts from the later of the upload and the last parse, so a

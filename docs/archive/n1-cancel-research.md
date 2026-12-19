@@ -2,7 +2,7 @@
 
 > **Outcome (2026-11-30):** the owner chose option B through vendoring. Implemented: vendoring and switching the dependency (stage N1b, PR No. 33), a cancel flag in the demoparser2 loops and `CancelToken` in `parser-core` (N2, PR No. 34), the C interface of `ios-bridge` (N3, PR No. 35). Below is the original research; the differences from what was done are noted in sec. 3a.
 
-Stage N1 of plan II (`next-plan.md`). Research only: the code was not changed. Date: 2026-11-30. demoparser2 version: commit `ea9a82bf` (pinned in `parser-core/Cargo.toml`).
+Stage N1 of plan II (`docs/archive/next-plan.md`). Research only: the code was not changed. Date: 2026-11-30. demoparser2 version: commit `ea9a82bf` (pinned in `parser-core/Cargo.toml`).
 
 ## 1. How the parsing works now
 
@@ -60,7 +60,7 @@ New recommendation: implement option B as **vendoring in `third_party/demoparser
 
 ## 4. Recommendation
 
-Do **option B** (a fork with a flag check in two loops), and leave the `parser-core`/`ios-bridge`/app block of `next-plan.md` (N2-N4) unchanged: the cancel token in our API is needed with any option. If you do not want to create a fork, we do **option A** as it is in the plan: it gives correct cancelling without leaks, but with a wait of up to several seconds (by estimate up to 12 s on the iPad).
+Do **option B** (a fork with a flag check in two loops), and leave the `parser-core`/`ios-bridge`/app block of `docs/archive/next-plan.md` (N2-N4) unchanged: the cancel token in our API is needed with any option. If you do not want to create a fork, we do **option A** as it is in the plan: it gives correct cancelling without leaks, but with a wait of up to several seconds (by estimate up to 12 s on the iPad).
 
 It can also be done in two steps: N2-N4 first on option A (a flag between the steps), later replace the check with the fork without changing the API (the token is the same, only the depth of the check changes). Then the user gets working cancelling quickly, and the cancelling speed improves in a separate small PR.
 

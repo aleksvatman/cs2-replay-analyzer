@@ -1,4 +1,4 @@
-//! Reading and deleting matches (`server-doc.md`, sections 5 and 10).
+//! Reading and deleting matches (`docs/server-doc.md`, sections 5 and 10).
 //!
 //! `GET /matches`, `GET /matches/{id}`, `GET /matches/{id}/data`, `DELETE /matches/{id}`.
 //! The JSON of a match is stored gzipped. A client that accepts gzip gets the file as it is;

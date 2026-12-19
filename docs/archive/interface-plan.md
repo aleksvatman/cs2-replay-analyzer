@@ -1,6 +1,6 @@
 # Plan IV: map and round screens, English, loading state
 
-Written 2026-12-19 after plan III (`drawing-plan.md`) was closed. Out of scope: team names and logos, the round results strip, sorting by column, any change in `parser-core`, `server` or the JSON format.
+Written 2026-12-19 after plan III (`docs/archive/drawing-plan.md`) was closed. Out of scope: team names and logos, the round results strip, sorting by column, any change in `parser-core`, `server` or the JSON format.
 
 ## 1. Owner's decisions
 
@@ -25,7 +25,7 @@ A player's team on the map screen is the side in the first round. Someone who jo
 
 ## 3. Stages
 
-One stage is one branch and one PR; push, PR and merge only after the owner's "yes". Test rules: `next-plan.md`, section 7.
+One stage is one branch and one PR; push, PR and merge only after the owner's "yes". Test rules: `docs/archive/next-plan.md`, section 7.
 
 - **U1. English interface** (`feature/english-ui`). Done.
 - **U2. Team scoreboard** (`feature/team-scoreboard`). Done.
