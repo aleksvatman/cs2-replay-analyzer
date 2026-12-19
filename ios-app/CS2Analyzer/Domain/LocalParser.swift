@@ -40,7 +40,7 @@ enum LocalParserError: Error, LocalizedError {
 /// the thread (`Task.detached(priority: .userInitiated)`, not the main thread).
 /// Cancelling (stage N4): `ParseCancellation.cancel()` from any thread stops the parsing within
 /// one demo frame, `parse` throws `LocalParserError.cancelled`, no output file is created, the memory
-/// is freed at once (`ipad-doc.md` sec. 10).
+/// is freed at once (`docs/ipad-doc.md` sec. 10).
 enum LocalParser {
     /// Parses the demo at `demoPath` and writes gzip-compressed JSON to `outPath` (as
     /// described in `docs/format.md`), overwriting the file if it exists.

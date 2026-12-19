@@ -1,4 +1,4 @@
-//! `POST /matches`: receives a demo and stores it (`server-doc.md`, sections 5, 8, 9).
+//! `POST /matches`: receives a demo and stores it (`docs/server-doc.md`, sections 5, 8, 9).
 //!
 //! The body is streamed to disk chunk by chunk, so a 400 MB demo never sits in memory.
 //! Checks happen as early as possible: the size limit from `Content-Length`, the demo

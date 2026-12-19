@@ -1,4 +1,4 @@
-//! Token check (`server-doc.md`, section 11). With `API_TOKEN` set, every request except
+//! Token check (`docs/server-doc.md`, section 11). With `API_TOKEN` set, every request except
 //! `GET /health` needs `Authorization: Bearer <token>`. Without a token (allowed on loopback
 //! only, see `config.rs`) the server is open.
 

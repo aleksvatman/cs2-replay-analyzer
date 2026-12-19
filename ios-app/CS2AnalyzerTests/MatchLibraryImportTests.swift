@@ -36,7 +36,7 @@ final class MatchLibraryImportTests: XCTestCase {
         XCTAssertEqual(opened.rounds.count, 10)
 
         // Importing the same demo again must not call the bridge, only check
-        // the cache (`MatchStore`, sec. 9 of `ipad-doc.md`) and update `lastOpenedAt`.
+        // the cache (`MatchStore`, sec. 9 of `docs/ipad-doc.md`) and update `lastOpenedAt`.
         var sawProgressAgain = false
         let summaryAgain = try await library.importDemo(at: demoURL) { _ in sawProgressAgain = true }
 

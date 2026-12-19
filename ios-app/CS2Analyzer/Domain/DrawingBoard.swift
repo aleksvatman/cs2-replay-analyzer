@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// Drawing over the replay (plan III, `drawing-plan.md`): pure logic without a screen.
+/// Drawing over the replay (plan III, `docs/archive/drawing-plan.md`): pure logic without a screen.
 /// The drawing lives only while the round screen is open and is not written to disk.
 
 /// Palette colours; the interface layer turns them into `Color`.

@@ -75,7 +75,7 @@ If the size becomes a problem, the cheapest measures are: `money` rarely changes
 
 ## iPad 7 (`ios-bridge`, stage I10 of the app)
 
-Taken on a real iPad of the 7th generation (A10 Fusion, 3 GB of memory, iPadOS 18), through the C interface of `ios-bridge` (`cs2_parse_file`, a release build of the bridge, the same one that goes into the app). The time is `CFAbsoluteTimeGetCurrent()` around the call; the memory is the peak resident memory (`mach_task_basic_info.resident_size`), polled by a separate thread every 50 ms during the parsing (`CS2AnalyzerTests/LocalParserPerformanceTests.swift`, `PeakMemoryTracker.swift`; both tests are skipped without the `.dem` files, which are copied to the app's `Documents` beforehand with `xcrun devicectl device copy to`, see `summary.md`). The same two demos as in the Mac measurements above.
+Taken on a real iPad of the 7th generation (A10 Fusion, 3 GB of memory, iPadOS 18), through the C interface of `ios-bridge` (`cs2_parse_file`, a release build of the bridge, the same one that goes into the app). The time is `CFAbsoluteTimeGetCurrent()` around the call; the memory is the peak resident memory (`mach_task_basic_info.resident_size`), polled by a separate thread every 50 ms during the parsing (`CS2AnalyzerTests/LocalParserPerformanceTests.swift`, `PeakMemoryTracker.swift`; both tests are skipped without the `.dem` files, which are copied to the app's `Documents` beforehand with `xcrun devicectl device copy to`, see `docs/summary.md`). The same two demos as in the Mac measurements above.
 
 | Metric | Short demo (58 MB, 10 rounds) | Full match (410 MB, 24 rounds) |
 |---|---|---|
@@ -86,7 +86,7 @@ Taken on a real iPad of the 7th generation (A10 Fusion, 3 GB of memory, iPadOS 1
 
 What the measurements showed:
 
-- The time is much better than the estimate in `parser-doc.md` sec. 6 (40-55 s for a full match): in reality about 25 s. iPad 7 is about 2.8 times slower than a Mac M1 Pro (9.0 s), not 4-6 times as assumed. The short demo is about 3.2 times slower than on the Mac (1.3 s).
+- The time is much better than the estimate in `docs/parser-doc.md` sec. 6 (40-55 s for a full match): in reality about 25 s. iPad 7 is about 2.8 times slower than a Mac M1 Pro (9.0 s), not 4-6 times as assumed. The short demo is about 3.2 times slower than on the Mac (1.3 s).
 - The result size (3292 KB) equals the Mac measurement (3.3 MB) up to rounding: parsing on the device gives the same result as on the server/Mac, as it should (the same `parser-core`).
 - The peak resident memory on the full match is 838-855 MB, noticeably below the estimated app limit on iPad 7 (1.4-2 GB, the estimate itself is not checked): there is a margin. The spread of the peak between runs (220 MB for the short demo against 314 MB when measured right after the full match in one process) is memory the process has not yet returned to the system after the previous parsing, not the contribution of the short demo itself; to compare with the Mac measurements, the resident memory growth during a particular call (the row above) is more telling.
 - Both measurements were taken with demos already copied to the app's `Documents` (not bundled): the file path is no different from what `fileImporter` + `withDemoFileAccess` give in the real scenario (`Storage/DemoFileAccess.swift`).

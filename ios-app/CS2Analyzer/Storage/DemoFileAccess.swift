@@ -11,7 +11,7 @@ enum DemoAccessError: Error, LocalizedError {
     }
 }
 
-/// Opens a `.dem` chosen with `fileImporter` (`ipad-doc.md` sec. 10): starts
+/// Opens a `.dem` chosen with `fileImporter` (`docs/ipad-doc.md` sec. 10): starts
 /// security-scoped access and coordinates the reading with `NSFileCoordinator`, which itself
 /// waits for the download if the file is in iCloud Drive. `body` is called synchronously on
 /// the current thread: the call must already be in the background, this function does not switch to it.

@@ -1,6 +1,6 @@
 # Server deployment
 
-The server (`server/`) and Caddy for HTTPS are started with Docker Compose. Server specification: `server-doc.md`.
+The server (`server/`) and Caddy for HTTPS are started with Docker Compose. Server specification: `docs/server-doc.md`.
 
 ## What is needed
 
@@ -42,7 +42,7 @@ The data is in the `data` volume and survives an update. If the server was stopp
 - `Dockerfile` (in the root): a multi-stage build; the final image is based on `debian:bookworm-slim`, the process does not run as root, the liveness check is `server healthcheck` (the image has no curl).
 - `deploy/docker-compose.yml`: the server (its port is not published, only Caddy is visible) and Caddy. Container memory limit `SERVER_MEMORY_LIMIT`, 60 s to stop (a running parse has time to finish).
 - `deploy/Caddyfile`: HTTPS, a request body limit of 1100 MB (slightly more than `MAX_UPLOAD_BYTES`), a body read timeout of 30 minutes.
-- `deploy/.env.example`: all the variables. Each is described in `server-doc.md`, sec. 12.
+- `deploy/.env.example`: all the variables. Each is described in `docs/server-doc.md`, sec. 12.
 
 The sample `PROTO_COMMIT` in the `Dockerfile` pins the version of the Steam protobuf definitions the parser was tested with: otherwise the demoparser2 build takes the latest one and the result would depend on the day of the build. Change it only together with a demoparser2 update.
 

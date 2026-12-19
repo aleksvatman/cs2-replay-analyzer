@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Round replay (stage I4, `ipad-doc.md` sec. 7): real-time playback
+/// Round replay (stage I4, `docs/ipad-doc.md` sec. 7): real-time playback
 /// (`ReplayClock`) with speed control, players, grenades (trajectory + smoke/fire
 /// area), the bomb, kills (line + feed) and blinds. The timeline is a slider over
 /// the round ticks with event marks.
@@ -252,7 +252,7 @@ struct ReplayView: View {
         drawRecentKills(context: context, tick: tick, pixel: pixel)
     }
 
-    /// Snapshots come every 4 ticks (`ipad-doc.md` sec. 7, 16 frames a second); to the eye this
+    /// Snapshots come every 4 ticks (`docs/ipad-doc.md` sec. 7, 16 frames a second); to the eye this
     /// is noticeably jerky even at 1x, so positions and angles (`PlayerTrack`, `Bomb.trackX/Y/Z`)
     /// are interpolated between neighbouring snapshots by the fraction of the tick between them.
     private struct SnapshotInterpolation {

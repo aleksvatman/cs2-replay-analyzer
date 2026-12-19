@@ -1,4 +1,4 @@
-//! Configuration read from environment variables (see `server-doc.md`, section 12).
+//! Configuration read from environment variables (see `docs/server-doc.md`, section 12).
 
 use std::fmt;
 use std::net::SocketAddr;

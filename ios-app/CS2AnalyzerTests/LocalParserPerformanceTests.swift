@@ -2,9 +2,9 @@ import XCTest
 @testable import CS2Analyzer
 
 /// Measures the time and memory of parsing through `ios-bridge` on a device (stage I10,
-/// `parser-doc.md` sec. 7 item 10; `ipad-doc.md` sec. 10/14). The numbers are printed to the test log
+/// `docs/parser-doc.md` sec. 7 item 10; `docs/ipad-doc.md` sec. 10/14). The numbers are printed to the test log
 /// and not written to `docs/measurements.md` directly: that file belongs to the parser/server
-/// (`ipad-doc.md` sec. 2) and is changed only with the owner's permission.
+/// (`docs/ipad-doc.md` sec. 2) and is changed only with the owner's permission.
 ///
 /// Neither demo is in git: the tests are skipped without them, like the other tests on
 /// real demos in this project.

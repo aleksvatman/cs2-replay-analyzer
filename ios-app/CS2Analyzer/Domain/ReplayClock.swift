@@ -1,6 +1,6 @@
 import Foundation
 
-/// Clock of the round replay (`ipad-doc.md` sec. 7): the current position is a game tick, not a
+/// Clock of the round replay (`docs/ipad-doc.md` sec. 7): the current position is a game tick, not a
 /// snapshot index. `advance(by:)` moves the tick by real time and playback speed;
 /// the logic is separated from `Timer`/`TimelineView` so that a unit test can check it.
 @Observable

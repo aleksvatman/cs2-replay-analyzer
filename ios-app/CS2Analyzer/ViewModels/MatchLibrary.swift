@@ -127,7 +127,7 @@ final class MatchLibrary {
 
     /// Parses the chosen demo on the device (stage I9) and adds the result to the list.
     /// Hashes the file first: if the demo is already parsed and the format version is current,
-    /// it is not parsed again (`ipad-doc.md` sec. 9). `onProgress` is called from a background
+    /// it is not parsed again (`docs/ipad-doc.md` sec. 9). `onProgress` is called from a background
     /// thread, the caller decides how and when to switch to the main one.
     ///
     /// `cancellation` (stage N4): cancelling interrupts the hashing and the parsing and also keeps

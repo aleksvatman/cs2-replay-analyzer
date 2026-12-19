@@ -22,10 +22,10 @@ struct CachedMatchMeta: Codable {
     }
 }
 
-/// Local cache of parsed matches (`ipad-doc.md` sec. 9): `Application Support/matches/<id>/
+/// Local cache of parsed matches (`docs/ipad-doc.md` sec. 9): `Application Support/matches/<id>/
 /// {match.json.gz, meta.json}`, `id` is the SHA-256 of the source demo, so that the same file is not
 /// parsed twice. The JSON is stored compressed: saving space matters more than the unpacking time
-/// (measured in I1, `summary.md`). The size limit (`enforceSizeLimit`) and
+/// (measured in I1, `docs/summary.md`). The size limit (`enforceSizeLimit`) and
 /// manual deletion (`delete`) are stage I6, called by `SettingsView`/`MatchLibrary`.
 final class MatchStore {
     private let root: URL

@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// App settings (stage I6, `ipad-doc.md` sec. 11), only the cache limit so far; without
+/// App settings (stage I6, `docs/ipad-doc.md` sec. 11), only the cache limit so far; without
 /// online parsing (sec. 8a) there is no source choice and no server settings here.
 @Observable
 final class AppSettings {
