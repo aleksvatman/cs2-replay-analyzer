@@ -47,17 +47,20 @@ struct EdgeSwipeBlocker: UIViewControllerRepresentable {
             var ancestor = parent
             while let controller = ancestor {
                 if let pop = (controller as? UINavigationController)?.interactivePopGestureRecognizer {
-                    let wasEnabled = pop.isEnabled
-                    pop.isEnabled = false
-                    restore.append { [weak pop] in pop?.isEnabled = wasEnabled }
+                    disable(pop)
                 }
+                // Не `presentsWithGesture = false`: оно прячет и кнопку списка матчей.
                 if let split = controller as? UISplitViewController {
-                    let presented = split.presentsWithGesture
-                    split.presentsWithGesture = false
-                    restore.append { [weak split] in split?.presentsWithGesture = presented }
+                    split.view.gestureRecognizers?.filter { $0 is UIPanGestureRecognizer }.forEach(disable)
                 }
                 ancestor = controller.parent
             }
+        }
+
+        private func disable(_ gesture: UIGestureRecognizer) {
+            let wasEnabled = gesture.isEnabled
+            gesture.isEnabled = false
+            restore.append { [weak gesture] in gesture?.isEnabled = wasEnabled }
         }
 
         private func restoreGestures() {

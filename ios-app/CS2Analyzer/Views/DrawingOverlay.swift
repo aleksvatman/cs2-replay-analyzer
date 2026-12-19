@@ -53,6 +53,7 @@ struct DrawingOverlay: View, Equatable {
             }
             for element in board.elements { draw(element, in: context) }
             if let current = board.current { draw(current, in: context) }
+            if let position = board.eraserPosition { drawEraser(at: position, in: context) }
         }
         .contentShape(DrawingArea(excluded: layout.controls), eoFill: true)
         .gesture(stroke)
@@ -84,15 +85,50 @@ struct DrawingOverlay: View, Equatable {
         var context = context
         context.opacity = element.opacity
         context.drawLayer { layer in
-            if points.count == 1 {
-                let dot = CGRect(x: first.x - width / 2, y: first.y - width / 2, width: width, height: width)
-                layer.fill(Path(ellipseIn: dot), with: color)
+            let ink: Path? = points.count == 1 ? nil : Self.path(element.shape, points)
+            if let ink {
+                layer.stroke(ink, with: color, style: Self.roundStroke(width))
             } else {
-                layer.stroke(
-                    Self.smoothPath(points), with: color,
-                    style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
-                )
+                layer.fill(Self.dot(at: first, width: width), with: color)
             }
+            // Стёртое вырезается только из этого элемента, нарисованное позже не страдает.
+            layer.blendMode = .destinationOut
+            for erasure in element.resolvedErasures(in: layout) {
+                if erasure.points.count == 1 {
+                    layer.fill(Self.dot(at: erasure.points[0], width: erasure.width), with: .color(.black))
+                } else {
+                    var trail = Path()
+                    trail.addLines(erasure.points)
+                    layer.stroke(trail, with: .color(.black), style: Self.roundStroke(erasure.width))
+                }
+            }
+        }
+    }
+
+    /// Кружок ластика под пальцем: видно, что именно стирается.
+    private func drawEraser(at point: CGPoint, in context: GraphicsContext) {
+        let ring = Self.dot(at: point, width: CGFloat(board.eraserWidth))
+        context.fill(ring, with: .color(.white.opacity(0.3)))
+        context.stroke(ring, with: .color(.gray), lineWidth: 1.5)
+    }
+
+    private static func roundStroke(_ width: CGFloat) -> StrokeStyle {
+        StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round)
+    }
+
+    private static func dot(at point: CGPoint, width: CGFloat) -> Path {
+        Path(ellipseIn: CGRect(x: point.x - width / 2, y: point.y - width / 2, width: width, height: width))
+    }
+
+    private static func path(_ shape: DrawingShape, _ points: [CGPoint]) -> Path {
+        switch shape {
+        case .path: return smoothPath(points)
+        case .line:
+            var path = Path()
+            path.addLines(points)
+            return path
+        case .square: return Path(DrawingGeometry.rect(points))
+        case .circle: return Path(ellipseIn: DrawingGeometry.rect(points))
         }
     }
 

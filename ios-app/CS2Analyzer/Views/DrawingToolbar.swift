@@ -22,9 +22,32 @@ struct DrawingToggle: View {
 struct DrawingToolbar: View {
     @Bindable var board: DrawingBoard
     @State private var showStyle = false
+    @State private var showEraser = false
 
     var body: some View {
-        HStack(spacing: 16) {
+        HStack(spacing: 0) {
+            ForEach(DrawingTool.allCases) { tool in
+                Button {
+                    board.tool = tool
+                    // Касание ластика сразу показывает его настройки.
+                    if tool == .eraser { showEraser = true }
+                } label: {
+                    Image(systemName: tool.icon)
+                        .drawingToolbarButton()
+                        .background(
+                            board.tool == tool ? Color.accentColor.opacity(0.2) : .clear,
+                            in: RoundedRectangle(cornerRadius: 8)
+                        )
+                }
+                .accessibilityIdentifier("drawing-tool-\(tool.rawValue)")
+                .accessibilityLabel(tool.title)
+                .accessibilityAddTraits(board.tool == tool ? .isSelected : [])
+                .popover(isPresented: tool == .eraser ? $showEraser : .constant(false)) {
+                    EraserSettingsView(mode: $board.eraserMode, width: $board.eraserWidth)
+                        .drawingPopover()
+                }
+            }
+
             Button {
                 showStyle.toggle()
             } label: {
@@ -32,21 +55,20 @@ struct DrawingToolbar: View {
                     .fill(board.style.color.swiftUIColor.opacity(board.style.opacity))
                     .overlay(Circle().stroke(.secondary, lineWidth: 1))
                     .frame(width: 24, height: 24)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Rectangle())
+                    .drawingToolbarButton()
             }
             .accessibilityIdentifier("drawing-style")
             .accessibilityLabel("Стиль линии")
             .accessibilityValue(board.style.color.title)
             .popover(isPresented: $showStyle) {
                 DrawingStyleView(style: $board.style)
-                    .presentationCompactAdaptation(.popover)
+                    .drawingPopover()
             }
 
             Button {
                 board.undo()
             } label: {
-                Image(systemName: "arrow.uturn.backward").frame(width: 36, height: 36)
+                Image(systemName: "arrow.uturn.backward").drawingToolbarButton()
             }
             .disabled(!board.canUndo)
             .accessibilityIdentifier("drawing-undo")
@@ -55,11 +77,70 @@ struct DrawingToolbar: View {
             Button {
                 board.clear()
             } label: {
-                Image(systemName: "trash").frame(width: 36, height: 36)
+                Image(systemName: "trash").drawingToolbarButton()
             }
             .disabled(!board.canClear)
             .accessibilityIdentifier("drawing-clear")
             .accessibilityLabel("Очистить всё")
+        }
+        // Без системных полей вокруг каждой кнопки: так палитра компактнее и помещается в портрете.
+        .buttonStyle(.plain)
+        .foregroundStyle(.tint)
+    }
+}
+
+private extension View {
+    /// Размер и область касания кнопки палитры.
+    func drawingToolbarButton() -> some View {
+        frame(width: 38, height: 38).contentShape(Rectangle())
+    }
+
+    /// Содержимое всплывающего окна палитры: не наследует цвет и стиль кнопок панели.
+    func drawingPopover() -> some View {
+        padding()
+            .frame(width: 300)
+            .buttonStyle(.automatic)
+            .foregroundStyle(Color.primary)
+            .presentationCompactAdaptation(.popover)
+    }
+}
+
+/// Настройки ластика: режим и размер.
+private struct EraserSettingsView: View {
+    @Binding var mode: EraserMode
+    @Binding var width: Double
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Picker("Режим ластика", selection: $mode) {
+                ForEach(EraserMode.allCases) { Text($0.title).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("drawing-eraser-mode")
+            WidthSlider(
+                title: "Размер", value: $width, range: DrawingBoard.eraserWidthRange, identifier: "drawing-eraser-width"
+            )
+            Circle()
+                .stroke(.secondary, lineWidth: 1.5)
+                .frame(width: width, height: width)
+                .frame(maxWidth: .infinity, minHeight: DrawingBoard.eraserWidthRange.upperBound)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+private struct WidthSlider: View {
+    let title: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let identifier: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("\(title): \(Int(value.rounded()))").font(.caption)
+            Slider(value: $value, in: range)
+                .accessibilityIdentifier(identifier)
+                .accessibilityLabel(title)
         }
     }
 }
@@ -94,12 +175,7 @@ private struct DrawingStyleView: View {
                     .accessibilityIdentifier("drawing-opacity")
                     .accessibilityLabel("Непрозрачность")
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Толщина: \(Int(style.width.rounded()))").font(.caption)
-                Slider(value: $style.width, in: DrawingStyle.widthRange)
-                    .accessibilityIdentifier("drawing-width")
-                    .accessibilityLabel("Толщина")
-            }
+            WidthSlider(title: "Толщина", value: $style.width, range: DrawingStyle.widthRange, identifier: "drawing-width")
 
             // Образец линии текущим стилем.
             Capsule()
@@ -108,7 +184,36 @@ private struct DrawingStyleView: View {
                 .frame(height: DrawingStyle.widthRange.upperBound)
                 .accessibilityHidden(true)
         }
-        .padding()
-        .frame(width: 240)
+    }
+}
+
+private extension DrawingTool {
+    var icon: String {
+        switch self {
+        case .pen: return "scribble"
+        case .line: return "line.diagonal"
+        case .square: return "square"
+        case .circle: return "circle"
+        case .eraser: return "eraser"
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .pen: return "Перо"
+        case .line: return "Прямая"
+        case .square: return "Квадрат"
+        case .circle: return "Круг"
+        case .eraser: return "Ластик"
+        }
+    }
+}
+
+private extension EraserMode {
+    var title: String {
+        switch self {
+        case .partial: return "Под пальцем"
+        case .object: return "Объект целиком"
+        }
     }
 }

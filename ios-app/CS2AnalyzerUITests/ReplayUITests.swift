@@ -214,11 +214,88 @@ final class ReplayUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         RunLoop.current.run(until: Date().addingTimeInterval(2))
         XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        XCTAssertTrue(app.buttons["ToggleSidebar"].exists, "кнопка списка матчей на месте")
         attach(app, name: "drawing-landscape")
         app.buttons["replay-legend-toggle"].tap()
         RunLoop.current.run(until: Date().addingTimeInterval(1))
         attach(app, name: "drawing-landscape-legend")
         XCUIDevice.shared.orientation = .portrait
+    }
+
+    /// Фигуры и оба режима ластика (план III, D2); снимки — для проверки глазами.
+    func testDrawingShapesAndErasing() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons["replay-clear-selection"].waitForExistence(timeout: 2))
+        let matchListButton = app.buttons["ToggleSidebar"]
+        XCTAssertTrue(matchListButton.exists, "кнопка списка матчей видна до рисования")
+        let toggle = app.buttons["replay-draw-toggle"]
+        toggle.tap()
+        func drag(_ from: CGVector, _ to: CGVector) {
+            app.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+        }
+        func use(_ tool: String) {
+            app.buttons["drawing-tool-\(tool)"].tap()
+            XCTAssertTrue(app.buttons["drawing-tool-\(tool)"].isSelected)
+        }
+        // Рисование не убирает ни одной кнопки панели, даже вместе с «Отменить выделение».
+        for other in [matchListButton, app.buttons["replay-layers-toggle"], app.buttons["replay-legend-toggle"],
+                      app.buttons["replay-clear-selection"], app.buttons["drawing-clear"]] {
+            XCTAssertTrue(other.exists && other.isHittable, "пропала кнопка \(other)")
+        }
+        attach(app, name: "toolbar")
+        use("line")
+        drag(CGVector(dx: 0.2, dy: 0.3), CGVector(dx: 0.8, dy: 0.3))
+        use("square")
+        drag(CGVector(dx: 0.25, dy: 0.4), CGVector(dx: 0.45, dy: 0.5))
+        use("circle")
+        drag(CGVector(dx: 0.55, dy: 0.4), CGVector(dx: 0.75, dy: 0.5))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 3")
+        attach(app, name: "shapes")
+
+        // Под пальцем: вертикальный проход через линию вырезает кусок, элементов столько же.
+        // Касание ластика выбирает его и сразу открывает его настройки.
+        let wholeObject = app.buttons["Объект целиком"]
+        func closePopover() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            XCTAssertTrue(wholeObject.waitForNonExistence(timeout: 2))
+        }
+        app.buttons["drawing-tool-eraser"].tap()
+        XCTAssertTrue(wholeObject.waitForExistence(timeout: 2), "настройки открылись у ластика")
+        XCTAssertTrue(app.sliders["drawing-eraser-width"].exists)
+        XCTAssertFalse(app.buttons["drawing-color-green"].exists)
+        closePopover()
+        XCTAssertTrue(app.buttons["drawing-tool-eraser"].isSelected)
+        XCTAssertEqual(toggle.value as? String, "Элементов: 3", "закрытие настроек ничего не стирает")
+        drag(CGVector(dx: 0.5, dy: 0.27), CGVector(dx: 0.5, dy: 0.33))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 3")
+        attach(app, name: "erased-partially")
+
+        // Объект целиком: касание левой стороны квадрата убирает его.
+        // Повторное касание уже выбранного ластика снова открывает настройки.
+        app.buttons["drawing-tool-eraser"].tap()
+        XCTAssertTrue(wholeObject.waitForExistence(timeout: 2))
+        wholeObject.tap()
+        attach(app, name: "eraser-settings")
+        closePopover()
+        // В стиле линии настроек ластика больше нет, даже когда ластик выбран.
+        app.buttons["drawing-style"].tap()
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForExistence(timeout: 2))
+        XCTAssertFalse(wholeObject.exists)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForNonExistence(timeout: 2))
+        drag(CGVector(dx: 0.22, dy: 0.44), CGVector(dx: 0.28, dy: 0.44))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        attach(app, name: "erased-object")
+        app.buttons["drawing-undo"].tap()
+        XCTAssertEqual(toggle.value as? String, "Элементов: 3", "стирание отменяется")
     }
 
     /// Ушли с радара во время воспроизведения: повтор останавливается и сбрасывается, при новом
