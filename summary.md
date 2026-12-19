@@ -202,10 +202,14 @@ Comments, test messages and test strings of `ios-app` and the README of the map 
 
 All the documents of the repository are translated into English without changing their meaning: the numbers, commands, links and section numbers are kept. Only clearly outdated statements were corrected: the state of merged branches in this file, the note in `CLAUDE.md` that the app has no code yet. `docs/format.md` and `docs/measurements.md` changed only in language (allowed by the owner for this stage). The code did not change.
 
+### N11: more maps
+
+The owner added radar images of 16 more maps: Italy, Office, Anubis, Cache, Cobblestone, Dogtown, Dust, Dust 2, Edin, Inferno, Jura, Lake, Nuke, Overpass, Train and Vertigo. Each got a calibration (`Resources/Maps/<map>.json`); the images stay out of git. The numbers of 11 maps come from the game files, the other five from public sources, checked against the outline of the images. Known limits (details in `Resources/Maps/README.md`): the lower levels of Nuke, Train and Vertigo are drawn on the upper picture; Lake is calibrated for the Workshop map used since April 2026; the local Cobblestone picture is the incomplete of the game's two. There are no demos of these maps, so the player positions on them are not checked. The code did not change. Tests: 221 unit tests (+2) and 12 UI tests on the simulator.
+
 ## What is left
 
-- Postponed by the owner: N10 (timeline) and N11 (more maps), see `next-plan.md`.
-- Not checked: overtime and pauses (neither of the two demos has them), other maps.
+- Postponed by the owner: N10 (timeline), see `next-plan.md`. Of N11 (more maps) the lower levels of Nuke, Train and Vertigo are left.
+- Not checked: overtime and pauses (neither of the two demos has them), maps other than Mirage and Ancient (there are no demos of them).
 - There is no small demo for CI (it or Git LFS is needed).
 - Risk: the demo format changes with game updates (two formats of `round_end` have already been met).
 - Interpolation of the position and the angle was added in I4 after the owner's remark (it was jerky at 16 frames a second); the smoothness after that has not been checked again on the device.

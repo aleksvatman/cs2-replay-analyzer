@@ -64,7 +64,7 @@ Rules:
 
 Game coordinates are converted to radar pixels by the map calibration: `px = (x - pos_x) / scale`, `py = (pos_y - y) / scale` (the values `pos_x`, `pos_y`, `scale` are in the game's `overviews/<map>.txt`; the JSON coordinates are in tenths, so divide by 10). For every map there is a calibration file (`<map>.json`: image, `posX`, `posY`, `scale`) and a radar PNG.
 
-- Maps for checking: `de_mirage` (the short demo) and `de_ancient` (the full match). The others are added the same way.
+- Maps for checking: `de_mirage` (the short demo) and `de_ancient` (the full match). The others are added the same way; 16 more maps have a calibration since N11 (sources and known limits: `Resources/Maps/README.md`).
 - Maps with several levels (for example, Nuke and Vertigo) have a second radar and a height threshold `z`. They are not done in the first version; the app shows a warning if there is no calibration for a map. The calibration structure has a `levels` field from the start, so as not to break the format later.
 - A question to the owner before stage I3: where to take the radar images. They come from the game files (Valve copyright); for personal use they can be taken from the installed game, but should not go into a public repository. I suggest putting only the calibration into the repository and adding the images to `Resources/Maps/` by hand (in `.gitignore`), with instructions on where to copy them from. The tests must not depend on the images.
 

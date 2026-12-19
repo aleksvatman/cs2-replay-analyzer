@@ -4,9 +4,9 @@ Written after plan I0-I10 was closed (`ipad-doc.md`, sec. 14). The stage numberi
 
 ## 1. Owner's decisions
 
-- Taken into work: cancelling the parsing (N1-N4), cleanup (N5-N6), developing the replay (N7-N8; N9 is cancelled). **Plan II is done**; N10 and N11 are postponed.
+- Taken into work: cancelling the parsing (N1-N4), cleanup (N5-N6), developing the replay (N7-N8; N9 is cancelled). **Plan II is done**; N10 is postponed, N11 is mostly done (2026-12-19).
 - Not taken and forgotten: fixes after manual checks as a separate item of the plan; the network and the server (I5 stays cancelled, `server/` lies in the repository unused, sec. 8a of `ipad-doc.md`). If manual checks on iPad 7 find something, the owner will say so separately.
-- **Postponed but remembered** (for the future): N10 "Timeline revision" (marks by event type, jump to the nearest kill, frame step, repeating a part of a round) and N11 "More maps" (radar images and calibration are needed; now only Mirage and Ancient; depends on the source and licence of the images).
+- **Postponed but remembered** (for the future): N10 "Timeline revision" (marks by event type, jump to the nearest kill, frame step, repeating a part of a round) and N11 "More maps" (done on 2026-12-19 for 16 more maps; the lower levels of Nuke, Train and Vertigo are left).
 - **Permission to change `parser-core`:** the owner allowed changing `parser-core` for cancelling the parsing (N2-N3) and for removing `clippy` warnings (N6). Nothing else without a new confirmation. The limits stay: the JSON format does not change, the reference `output_matches_the_reference_json` matches byte by byte, `parser-core` has no Tokio, network or platform code; `docs/format.md`, `docs/measurements.md`, `samples/` and `server/` are not touched (the N4 measurements go to `docs/measurements.md` only with a separate permission).
 - If N1 shows that the parsing cannot be interrupted inside a pass, we go back to discussing the options with the owner (we do not choose between "cancelling in seconds" and a demoparser2 fork ourselves).
 - The branches `feature/ipad-i5` (closed PR No. 25) and `feature/server-*` are not deleted.
