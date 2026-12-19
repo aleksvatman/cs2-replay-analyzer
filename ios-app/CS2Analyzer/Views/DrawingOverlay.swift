@@ -107,7 +107,7 @@ struct DrawingOverlay: View, Equatable {
 
     /// Кружок ластика под пальцем: видно, что именно стирается.
     private func drawEraser(at point: CGPoint, in context: GraphicsContext) {
-        let ring = Self.dot(at: point, width: CGFloat(board.style.eraserWidth))
+        let ring = Self.dot(at: point, width: CGFloat(board.eraserWidth))
         context.fill(ring, with: .color(.white.opacity(0.3)))
         context.stroke(ring, with: .color(.gray), lineWidth: 1.5)
     }

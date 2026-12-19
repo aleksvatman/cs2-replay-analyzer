@@ -261,19 +261,36 @@ final class ReplayUITests: XCTestCase {
         attach(app, name: "shapes")
 
         // Под пальцем: вертикальный проход через линию вырезает кусок, элементов столько же.
-        use("eraser")
+        // Касание ластика выбирает его и сразу открывает его настройки.
+        let wholeObject = app.buttons["Объект целиком"]
+        func closePopover() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+            XCTAssertTrue(wholeObject.waitForNonExistence(timeout: 2))
+        }
+        app.buttons["drawing-tool-eraser"].tap()
+        XCTAssertTrue(wholeObject.waitForExistence(timeout: 2), "настройки открылись у ластика")
+        XCTAssertTrue(app.sliders["drawing-eraser-width"].exists)
+        XCTAssertFalse(app.buttons["drawing-color-green"].exists)
+        closePopover()
+        XCTAssertTrue(app.buttons["drawing-tool-eraser"].isSelected)
+        XCTAssertEqual(toggle.value as? String, "Элементов: 3", "закрытие настроек ничего не стирает")
         drag(CGVector(dx: 0.5, dy: 0.27), CGVector(dx: 0.5, dy: 0.33))
         XCTAssertEqual(toggle.value as? String, "Элементов: 3")
         attach(app, name: "erased-partially")
 
         // Объект целиком: касание левой стороны квадрата убирает его.
-        app.buttons["drawing-style"].tap()
-        let wholeObject = app.buttons["Объект целиком"]
+        // Повторное касание уже выбранного ластика снова открывает настройки.
+        app.buttons["drawing-tool-eraser"].tap()
         XCTAssertTrue(wholeObject.waitForExistence(timeout: 2))
         wholeObject.tap()
         attach(app, name: "eraser-settings")
+        closePopover()
+        // В стиле линии настроек ластика больше нет, даже когда ластик выбран.
+        app.buttons["drawing-style"].tap()
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForExistence(timeout: 2))
+        XCTAssertFalse(wholeObject.exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
-        XCTAssertTrue(wholeObject.waitForNonExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForNonExistence(timeout: 2))
         drag(CGVector(dx: 0.22, dy: 0.44), CGVector(dx: 0.28, dy: 0.44))
         XCTAssertEqual(toggle.value as? String, "Элементов: 2")
         attach(app, name: "erased-object")

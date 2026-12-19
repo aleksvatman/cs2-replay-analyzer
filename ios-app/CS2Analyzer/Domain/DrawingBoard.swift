@@ -34,9 +34,6 @@ struct DrawingStyle: Equatable {
     var opacity: Double = 1
     /// Толщина в точках экрана на момент рисования.
     var width: Double = 4
-
-    /// Диаметр ластика растёт вместе с толщиной, но заметно больше линии.
-    var eraserWidth: Double { 8 + width * 3 }
 }
 
 /// Область экрана, к которой привязан рисунок.
@@ -255,9 +252,12 @@ private struct DrawingInk {
 final class DrawingBoard {
     /// Точки ближе этого расстояния (в точках экрана) к предыдущей не сохраняются.
     static let minPointDistance: CGFloat = 1.5
+    static let eraserWidthRange: ClosedRange<Double> = 8...80
 
     var tool = DrawingTool.pen
     var eraserMode = EraserMode.partial
+    /// Диаметр ластика в точках экрана; от толщины линии не зависит.
+    var eraserWidth: Double = 20
     var style = DrawingStyle()
     private(set) var elements: [DrawingElement] = []
     /// Незавершённый штрих (палец на экране).
@@ -373,7 +373,7 @@ final class DrawingBoard {
     }
 
     private func erase(from: CGPoint, to: CGPoint, in layout: DrawingLayout) {
-        let diameter = CGFloat(style.eraserWidth)
+        let diameter = CGFloat(eraserWidth)
         let touched = elements.indices.filter {
             elements[$0].isTouched(from: from, to: to, diameter: diameter, in: layout)
         }

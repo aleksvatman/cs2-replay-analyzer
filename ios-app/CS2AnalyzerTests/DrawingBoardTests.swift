@@ -233,7 +233,7 @@ final class DrawingBoardTests: XCTestCase {
 
     // MARK: - Ластик
 
-    /// Линия толщиной 4 по y = 100 от x = 200 до 400; ластик диаметром 8 + 4 · 3 = 20.
+    /// Линия толщиной 4 по y = 100 от x = 200 до 400; ластик по умолчанию диаметром 20.
     private func boardWithLine() -> DrawingBoard {
         let board = DrawingBoard()
         drag(.line, on: board, [(200, 100), (400, 100)])
@@ -283,7 +283,7 @@ final class DrawingBoardTests: XCTestCase {
     func testNewPassFromTheSamePointUsesItsOwnSize() {
         let board = boardWithLine()
         drag(.eraser, on: board, [(300, 100)]) // радиус 10
-        board.style.width = 8
+        board.eraserWidth = 32
         drag(.eraser, on: board, [(300, 100)]) // радиус 16
         XCTAssertFalse(touches(board.elements[0], x: 313, y: 100))
         XCTAssertTrue(touches(board.elements[0], x: 320, y: 100))
@@ -311,11 +311,19 @@ final class DrawingBoardTests: XCTestCase {
         XCTAssertEqual(board.elements.count, 1)
     }
 
+    func testEraserSizeDoesNotDependOnTheLineWidth() {
+        let board = boardWithLine()
+        board.style.width = 24
+        drag(.eraser, on: board, [(300, 100)])
+        XCTAssertFalse(touches(board.elements[0], x: 308, y: 100))
+        XCTAssertTrue(touches(board.elements[0], x: 313, y: 100), "радиус остался 10")
+    }
+
     func testObjectEraserIgnoresErasedParts() {
         let board = boardWithLine()
-        board.style.width = 8 // ластик 32
+        board.eraserWidth = 32
         drag(.eraser, on: board, [(300, 100)])
-        board.style.width = 4
+        board.eraserWidth = 20
         board.eraserMode = .object
         drag(.eraser, on: board, [(300, 100)])
         XCTAssertEqual(board.elements.count, 1, "касание внутри дыры ничего не убирает")
