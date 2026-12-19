@@ -1,127 +1,127 @@
-# Формат JSON (schemaVersion 1)
+# JSON format (schemaVersion 1)
 
-Контракт между `parser-core`, сервером и приложением. Источник истины в коде: `parser-core/src/models.rs`. Любое несовместимое изменение формата повышает `schemaVersion`.
+The contract between `parser-core`, the server and the app. The source of truth in the code: `parser-core/src/models.rs`. Any incompatible format change raises `schemaVersion`.
 
-Сериализация: `parser_core::to_json` / `write_json` дают компактный JSON (без пробелов), ключи в `camelCase`, кортежи (`kills`, `damage`, `blinds`, `inventory`, `weapon`) это массивы. Эталон: `samples/test_demo.expected.json.gz`.
+Serialization: `parser_core::to_json` / `write_json` give compact JSON (no spaces), keys in `camelCase`, tuples (`kills`, `damage`, `blinds`, `inventory`, `weapon`) are arrays. Reference: `samples/test_demo.expected.json.gz`.
 
-Статус: реализованы верхний уровень, `players`, раунды, снимки игроков с экономикой, события, бомба, гранаты и статистика (этапы 3-7a). Остальное ниже помечено «план» и пока не в коде.
+Status: the top level, `players`, rounds, player snapshots with economy, events, the bomb, grenades and statistics are implemented (stages 3-7a). Everything else below is marked "planned" and is not in the code yet.
 
-## Верхний уровень
+## Top level
 
-| Поле | Тип | Описание |
+| Field | Type | Description |
 |---|---|---|
-| `schemaVersion` | число | Версия формата, сейчас 1 |
-| `map` | строка | Название карты, например `de_mirage` |
-| `tickRate` | число | Тиков в секунду. Демка частоту не отдаёт: считается как тики / `game_time` по первому раунду, при сбое 64 |
-| `players` | список | Игроки матча |
-| `weapons` | список строк | Словарь названий оружия и предметов: в данных только индексы (порядок первого появления) |
-| `rounds` | список | Раунды по порядку |
-| `stats` | объект | Статистика по игрокам (план, этап 7a) |
+| `schemaVersion` | number | Format version, now 1 |
+| `map` | string | Map name, for example `de_mirage` |
+| `tickRate` | number | Ticks per second. The demo does not give the rate: it is counted as ticks / `game_time` over the first round, 64 if that fails |
+| `players` | list | Players of the match |
+| `weapons` | list of strings | Dictionary of weapon and item names: the data holds only indices (in order of first appearance) |
+| `rounds` | list | Rounds in order |
+| `stats` | object | Player statistics (planned, stage 7a) |
 
 ## players
 
-`{ index, steamId, name, finalTeam }`. `index` используется везде как ссылка на игрока. `finalTeam` это `"T"`, `"CT"` или `null`: сторона в конце матча. Стороны меняются на полувремени, поэтому команда в конкретном раунде хранится в раунде (`teams`, план, этап 4).
+`{ index, steamId, name, finalTeam }`. `index` is used everywhere as a reference to the player. `finalTeam` is `"T"`, `"CT"` or `null`: the side at the end of the match. Teams swap at half-time, so the team in a particular round is stored in the round (`teams`, planned, stage 4).
 
 ## rounds
 
-Сейчас:
+Now:
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `number` | Номер с 1, овертайм продолжает счёт |
-| `startTick` | Тик начала раунда (`round_start`; для первого раунда не раньше `begin_new_match`) |
-| `freezeEndTick` | Конец заморозки (`round_freeze_end`), `null`, если раунд кончился раньше (сдача) |
-| `endTick` | Тик `round_end` |
-| `winner` | `"T"`, `"CT"` или `null` |
-| `reason` | Код причины из игры: 1 взрыв бомбы, 7 разминирование, 8 убиты все T, 9 убиты все CT, 18 сдача CT. Неизвестные коды передаются как есть |
+| `number` | Number from 1, overtime continues the count |
+| `startTick` | Tick of the round start (`round_start`; for the first round not earlier than `begin_new_match`) |
+| `freezeEndTick` | End of the freeze time (`round_freeze_end`), `null` if the round ended earlier (surrender) |
+| `endTick` | Tick of `round_end` |
+| `winner` | `"T"`, `"CT"` or `null` |
+| `reason` | The game's reason code: 1 bomb exploded, 7 defused, 8 all T killed, 9 all CT killed, 18 CT surrendered. Unknown codes are passed as they are |
 
-Раунды собираются так: всё до `begin_new_match` (разминка, рестарты) отбрасывается; раунд существует, только если у него есть начало и конец, оборванный в конце раунд не попадает в результат.
+Rounds are assembled like this: everything before `begin_new_match` (warm-up, restarts) is dropped; a round exists only if it has a start and an end, a round cut off at the end does not get into the result.
 
-Снимки (этап 4). Все массивы игрока имеют длину `ticks`; индекс `i` везде значит снимок `i`.
+Snapshots (stage 4). All the arrays of a player are as long as `ticks`; index `i` always means snapshot `i`.
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `ticks` | Тики снимков: `startTick`, +4, +8, ... до `endTick` (заморозка включена) |
-| `teams` | Сторона каждого игрока в этом раунде (`"T"`, `"CT"`, `null`), индекс = `players[].index` |
-| `tracks` | Данные игроков, индекс = `players[].index` |
-| `gameTimes` | Игровое время демки (`game_time`) на каждом снимке, миллисекунды. Это не функция тика: паузы и тайм-ауты останавливают игровое время |
-| `roundStarts` | `m_fRoundStartTime` на каждом снимке, миллисекунды игрового времени: момент, когда начинается основное время раунда (конец заморозки). До него внутриигровой таймер отсчитывает заморозку |
-| `roundTime` | Длительность основного времени раунда, секунды (`m_iRoundTime`, в соревновательном режиме 115), `null`, если демка не отдала |
+| `ticks` | Snapshot ticks: `startTick`, +4, +8, ... up to `endTick` (freeze time included) |
+| `teams` | Side of every player in this round (`"T"`, `"CT"`, `null`), index = `players[].index` |
+| `tracks` | Player data, index = `players[].index` |
+| `gameTimes` | Game time of the demo (`game_time`) in every snapshot, milliseconds. It is not a function of the tick: pauses and time-outs stop the game time |
+| `roundStarts` | `m_fRoundStartTime` in every snapshot, milliseconds of game time: the moment when the main round time starts (the end of the freeze time). Before it the in-game timer counts down the freeze time |
+| `roundTime` | Length of the main round time, seconds (`m_iRoundTime`, 115 in competitive mode), `null` if the demo did not give it |
 
-**Внутриигровой таймер** считается по этим полям без допущений: до конца заморозки (`gameTimes[i] < roundStarts[i]`) он показывает `roundStarts[i] - gameTimes[i]`; в основное время `roundTime * 1000 - (gameTimes[i] - roundStarts[i])`; после установки бомбы (`bomb.plantTick`) он заменяется таймером бомбы `bomb.blowTime - gameTimes[i]`. Секунды на экране округляются вверх. Поля добавлены после этапа 9 без изменения `schemaVersion` (формат расширен, старые поля не менялись); матч, разобранный старой версией, этих полей не содержит.
+**The in-game timer** is computed from these fields without assumptions: before the end of the freeze time (`gameTimes[i] < roundStarts[i]`) it shows `roundStarts[i] - gameTimes[i]`; in the main time `roundTime * 1000 - (gameTimes[i] - roundStarts[i])`; after the bomb is planted (`bomb.plantTick`) it is replaced with the bomb timer `bomb.blowTime - gameTimes[i]`. Seconds on the screen are rounded up. The fields were added after stage 9 without changing `schemaVersion` (the format was extended, the old fields did not change); a match parsed by an old version does not have them.
 
 `tracks[p]`:
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `x`, `y`, `z` | Позиция, целые десятые игровой единицы. У мёртвого сохраняется последняя известная позиция |
-| `yaw`, `pitch` | Целые десятые градуса: yaw -1800..1800, pitch -900..900 |
-| `hp` | 0..100, `0` значит мёртв |
-| `weapon` | Смены активного оружия: пары `[i, id оружия]` (первая запись на первом снимке с живым игроком) |
-| `money` | Деньги на каждом снимке |
-| `clip`, `reserve` | Патроны активного оружия на каждом снимке, как их отдаёт игра (`m_iClip1`, `m_pReserveAmmo`): в обойме и запас в патронах (AK-47 при полном запасе 90/90, пистолет P2000 13/52). `-1`, если неизвестно или игрок мёртв (устаревшие значения мёртвого не показываются). У ножа и гранат значения не патроны (`clip` 0, `reserve` 0 или 1), поэтому показывать их стоит только для стрелкового оружия. `m_pReserveAmmo` — массив из двух элементов; значением запаса считается первый, второй игнорируется |
-| `inventory` | Смены инвентаря: `[i, броня, флаги, [id предметов]]`. Флаги: бит 0 шлем, бит 1 набор сапёра. Запись на первом снимке и при каждом изменении |
-| `spent` | Потрачено за закупку: `cash_spent_this_round` на последнем снимке до конца заморозки |
+| `x`, `y`, `z` | Position, whole tenths of a game unit. A dead player keeps the last known position |
+| `yaw`, `pitch` | Whole tenths of a degree: yaw -1800..1800, pitch -900..900 |
+| `hp` | 0..100, `0` means dead |
+| `weapon` | Changes of the active weapon: pairs `[i, weapon id]` (the first entry is in the first snapshot with the player alive) |
+| `money` | Money in every snapshot |
+| `clip`, `reserve` | Ammo of the active weapon in every snapshot, as the game gives it (`m_iClip1`, `m_pReserveAmmo`): in the magazine and the reserve in rounds (AK-47 with a full reserve 90/90, the P2000 pistol 13/52). `-1` if unknown or the player is dead (outdated values of a dead player are not shown). For a knife and grenades the values are not ammo (`clip` 0, `reserve` 0 or 1), so they are worth showing only for firearms. `m_pReserveAmmo` is an array of two elements; the first one is taken as the reserve, the second is ignored |
+| `inventory` | Inventory changes: `[i, armour, flags, [item ids]]`. Flags: bit 0 helmet, bit 1 defuse kit. There is an entry in the first snapshot and at every change |
+| `spent` | Spent in the buy time: `cash_spent_this_round` in the last snapshot before the end of the freeze time |
 
-Для мёртвого игрока `weapon` и `inventory` не обновляются (остаётся состояние перед смертью). Игрок, которого нет в данных тика, считается мёртвым.
+For a dead player `weapon` and `inventory` are not updated (the state before the death stays). A player missing from the tick data counts as dead.
 
-### events (этап 5)
+### events (stage 5)
 
-Короткие списки-кортежи, первым всегда тик. Игрок это `players[].index`, `-1` значит «никто» (урон от мира, нет ассистента, неизвестный игрок). Раунд владеет событиями с тиками `[startTick, startTick следующего раунда)`, поэтому убийства после `round_end` остаются в своём раунде; у последнего раунда события после `endTick` отбрасываются (это завершение демки: игроки отключаются, «убийства миром»). Последнее убийство на тике `round_end` может быть не видно в `hp`, так как последний снимок не позже `endTick`.
+Short lists of tuples, the tick always comes first. A player is `players[].index`, `-1` means "nobody" (damage from the world, no assister, an unknown player). A round owns the events with ticks in `[startTick, startTick of the next round)`, so kills after `round_end` stay in their round; in the last round events after `endTick` are dropped (it is the end of the demo: players disconnect, "kills by the world"). The last kill at the `round_end` tick may be not visible in `hp`, because the last snapshot is not later than `endTick`.
 
-Названия оружия в событиях это внутренние имена игры (`ak47`, `hegrenade`, `world`); у урона без оружия, например от взрыва бомбы (нападающий `-1`), имя `unknown`, они попадают в тот же словарь `weapons`, что и инвентарь (`AK-47`), но как отдельные записи.
+Weapon names in events are the game's internal names (`ak47`, `hegrenade`, `world`); damage without a weapon, for example from the bomb explosion (attacker `-1`), has the name `unknown`. They get into the same `weapons` dictionary as the inventory (`AK-47`), but as separate entries.
 
-| Список | Кортеж |
+| List | Tuple |
 |---|---|
-| `kills` | `[tick, killer, victim, assister, weapon, flags]`. Флаги: 1 хедшот, 2 через дым, 4 через стену, 8 без прицела, 16 убийца ослеплён, 32 помощь флешкой |
-| `damage` | `[tick, attacker, victim, weapon, healthDmg, armorDmg, victimHpAfter]`. `healthDmg` сырое значение игры, может превышать остаток здоровья (для ADR режется по предыдущему hp жертвы) |
+| `kills` | `[tick, killer, victim, assister, weapon, flags]`. Flags: 1 headshot, 2 through smoke, 4 wallbang, 8 no scope, 16 the killer is blind, 32 flash assist |
+| `damage` | `[tick, attacker, victim, weapon, healthDmg, armorDmg, victimHpAfter]`. `healthDmg` is the raw game value, it may exceed the health left (for ADR it is capped by the victim's previous hp) |
 | `blinds` | `[tick, thrower, victim, durationMs]` |
 
-### bomb (этап 5)
+### bomb (stage 5)
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `plantTick`, `x`, `y`, `z`, `planter` | Установка: тик, позиция (десятые) по снимку установщика, индекс игрока. `null`, если не ставили. Тик может быть позже `endTick` раунда: T могут поставить бомбу уже после победы, в раунде 3 тестовой демки это так. Позиция берётся по последнему снимку раунда |
-| `blowTime` | Игровое время взрыва установленной бомбы, миллисекунды (`CPlantedC4.m_flC4Blow`). Таймер бомбы это `blowTime` минус `gameTimes[i]`. `null`, если не ставили, а также если бомбу поставили после последнего снимка раунда (снимков после установки нет). На обеих демках проекта это ровно 40 с после установки |
-| `endTick`, `endType`, `defuser` | `endType`: `"exploded"` или `"defused"`; `defuser` индекс разминировавшего. `null`, если бомба не дожила до конца (раунд кончился раньше) |
-| `carrier` | Кто держит бомбу до установки: пары `[i, игрок]`, игрок `-1` значит бомба лежит на земле. Запись на первом снимке и при каждой смене. Носитель это живой игрок с C4 в инвентаре |
-| `trackX`, `trackY`, `trackZ` | Позиция бомбы на каждом снимке от начала раунда до установки (префикс `ticks`): позиция носителя или место, где её выронили |
-| `drops`, `pickups` | События выброса и подбора: `[tick, игрок, x, y, z]` (позиция игрока по ближайшему снимку) |
+| `plantTick`, `x`, `y`, `z`, `planter` | The plant: tick, position (tenths) by the planter's snapshot, player index. `null` if it was not planted. The tick may be later than the round's `endTick`: T can plant the bomb after they have already won, which is the case in round 3 of the test demo. The position is taken from the last snapshot of the round |
+| `blowTime` | Game time of the planted bomb's explosion, milliseconds (`CPlantedC4.m_flC4Blow`). The bomb timer is `blowTime` minus `gameTimes[i]`. `null` if the bomb was not planted, and also if it was planted after the last snapshot of the round (there are no snapshots after the plant). In both demos of the project it is exactly 40 s after the plant |
+| `endTick`, `endType`, `defuser` | `endType`: `"exploded"` or `"defused"`; `defuser` is the index of the player who defused it. `null` if the bomb did not last to its end (the round ended earlier) |
+| `carrier` | Who holds the bomb before the plant: pairs `[i, player]`, player `-1` means the bomb is on the ground. There is an entry in the first snapshot and at every change. The carrier is a living player with the C4 in the inventory |
+| `trackX`, `trackY`, `trackZ` | Bomb position in every snapshot from the start of the round to the plant (a prefix of `ticks`): the carrier's position or the place where it was dropped |
+| `drops`, `pickups` | Drop and pickup events: `[tick, player, x, y, z]` (the player's position in the nearest snapshot) |
 
-### grenades (этап 6)
+### grenades (stage 6)
 
-Список гранат, брошенных в раунде (раунд определяется по `throwTick`, как у событий), по возрастанию `throwTick`.
+List of grenades thrown in the round (the round is determined by `throwTick`, as for events), in ascending order of `throwTick`.
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `type` | `smoke`, `he`, `flash`, `fire`, `decoy`. Молотов и зажигательная гранаты не различаются: оба `fire`, рисуются одинаково |
-| `thrower` | Индекс игрока |
-| `throwTick` | Первый тик существования снаряда |
-| `endTick` | Конец полёта: взрыв HE, вспышка флешки, раскрытие дыма, начало огня. Если события нет, последний тик, когда снаряд был виден |
-| `ticks`, `x`, `y`, `z` | Траектория: точка на каждом тике от `throwTick` до `endTick` (последняя точка всегда ровно `endTick`). Поэтому излом после удара о стену или пол виден сам, достаточно соединить точки отрезками. Не совпадает по индексам с `Round::ticks` (там шаг 4) |
-| `area` | Только у дыма и огня: `{startTick, endTick, x, y, z}`. `endTick` равен `null`, если эффект не закончился до конца раунда (демка не пишет события конца) |
+| `type` | `smoke`, `he`, `flash`, `fire`, `decoy`. Molotov and incendiary grenades are not told apart: both are `fire` and are drawn the same way |
+| `thrower` | Player index |
+| `throwTick` | The first tick the projectile exists |
+| `endTick` | End of the flight: HE explosion, flash, smoke bloom, start of the fire. Without an event, the last tick the projectile was visible |
+| `ticks`, `x`, `y`, `z` | Trajectory: a point for every tick from `throwTick` to `endTick` (the last point is always exactly `endTick`). So the bend after a hit on a wall or the floor is visible by itself, it is enough to join the points with segments. The indices do not match `Round::ticks` (its step is 4) |
+| `area` | Only for smoke and fire: `{startTick, endTick, x, y, z}`. `endTick` is `null` if the effect did not end before the end of the round (the demo has no end event) |
 
-Отдельных событий и точек отскока нет. В демках CS2 события отскока не существует, а излом траектории и так записан: шаг по тикам 1 вместо 4 (полёт короткий, 150 гранат дают около 20 тыс. точек, 0,5 МБ из 5 МБ).
+There are no separate bounce events or points. CS2 demos have no bounce event, and the bend of the trajectory is recorded anyway: the tick step is 1 instead of 4 (the flight is short, 150 grenades give about 20 thousand points, 0.5 MB of 5 MB).
 
-Источники: полёт из покадровых позиций снарядов (отдельный проход по демке), конец полёта, области дыма и огня из событий `*_detonate`, `smokegrenade_expired`, `inferno_startburn`, `inferno_expire`.
+Sources: the flight comes from the per-frame projectile positions (a separate pass over the demo), the end of the flight and the smoke and fire areas come from the events `*_detonate`, `smokegrenade_expired`, `inferno_startburn`, `inferno_expire`.
 
-### summary (этап 7a)
+### summary (stage 7a)
 
-`rounds[].summary[p]` сводка игрока `p` за раунд: `{kills, deaths, assists, damage, headshots, flashAssists, kast}`. Считается из `events`, правила ниже.
+`rounds[].summary[p]` is the summary of player `p` for the round: `{kills, deaths, assists, damage, headshots, flashAssists, kast}`. It is counted from `events`, the rules are below.
 
-## stats (этап 7a)
+## stats (stage 7a)
 
-`stats.perPlayer[p]` итоги игрока `p` за матч (индекс = `players[].index`):
+`stats.perPlayer[p]` holds the match totals of player `p` (index = `players[].index`):
 
-| Поле | Описание |
+| Field | Description |
 |---|---|
-| `rounds` | Раунды, где у игрока была сторона (ушедший игрок не считает раунды после ухода) |
-| `kills`, `deaths`, `assists` | Счёт. Убийство своего (`teamKills`) и самоубийство или смерть от мира убийством не считаются, но смерть считается |
-| `damage` | Урон врагам. Урон по своим, себе и от мира не считается; режется по остатку здоровья жертвы (hp начинается со 100 в каждом раунде и берётся из `victim hp after` предыдущего удара) |
-| `headshots`, `hsPercent` | Убийства в голову и их доля среди убийств, процент с одним знаком |
-| `adr` | `damage / rounds`, один знак |
-| `kastPercent` | Доля раундов, где был Kill, Assist, игрок выжил (нет смерти в раунде) или Trade (союзник убил убийцу не позже 5 секунд после смерти), один знак |
-| `flashAssists` | Помощь флешкой: убийства с флагом 32, у ассистента (только по врагам) |
-| `enemiesBlinded`, `enemyBlindMs` | Сколько раз и на сколько миллисекунд игрок ослепил врагов (свои и себя не считает) |
+| `rounds` | Rounds where the player had a side (someone who left does not count the rounds after that) |
+| `kills`, `deaths`, `assists` | The score. A team kill (`teamKills`) and a suicide or a death from the world do not count as a kill, but the death counts |
+| `damage` | Damage to enemies. Damage to teammates, to self and from the world does not count; it is capped by the health the victim had left (hp starts at 100 in every round and is taken from `victim hp after` of the previous hit) |
+| `headshots`, `hsPercent` | Headshot kills and their share of the kills, per cent with one decimal |
+| `adr` | `damage / rounds`, one decimal |
+| `kastPercent` | Share of rounds with a Kill, an Assist, the player survived (no death in the round) or a Trade (a teammate killed the killer within 5 seconds of the death), one decimal |
+| `flashAssists` | Flash assists: kills with flag 32, credited to the assister (enemies only) |
+| `enemiesBlinded`, `enemyBlindMs` | How many times and for how many milliseconds the player blinded enemies (teammates and self do not count) |
 
-Статистика не зависит от названий оружия, поэтому сопоставление имён в `weapons` для неё не нужно.
+The statistics do not depend on weapon names, so no name matching in `weapons` is needed for them.

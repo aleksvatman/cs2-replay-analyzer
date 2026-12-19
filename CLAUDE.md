@@ -2,54 +2,54 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Состояние репозитория
+## State of the repository
 
-Спецификация (на русском) остаётся источником истины:
+All the documents, code comments and interface texts are in English (owner's decision, plan IV). The specification remains the source of truth:
 
-- `parser-doc.md` — спецификация крейта `parser-core`; `docs/format.md` — актуальный формат JSON (что уже реализовано, что в плане).
-- `plan.md` — план всего проекта (сервер на Axum, `ios-bridge`, iPad-приложение на SwiftUI). Парсер — лишь первая часть.
-- `server-doc.md` — спецификация сервера (API, очередь разбора, хранилище, безопасность, деплой, этапы S1-S9). Реализованы этапы S1 (каркас: конфиг, `/health`, ошибки, остановка), S2 (`storage.rs`: каталог матча, `meta.json`, восстановление после перезапуска) S3 (`POST /matches`: потоковая загрузка на диск, дедупликация) S4 (`jobs.rs`: очередь разбора с лимитами, запись `match.json.gz`; сервер зависит от `parser-core` только как от библиотеки) S5 (`api/matches.rs`: список, статус с прогрессом, выдача JSON со сжатием и `ETag`, удаление) S6 (`auth.rs`, `limits.rs`: токен `Authorization: Bearer`, rate limit, лимиты загрузок и числа матчей) S7 (тесты перезапуска и выдачи реальной демки, `server/scripts/load-test.sh`, замеры сервера в `docs/measurements.md`) S8 (`retention.rs`: очистка по `RETENTION_DAYS`; `POST /matches/{id}/reparse`) и S9 (деплой: `Dockerfile`, `deploy/` с Compose, Caddy и инструкцией, `server healthcheck`). `ipad-doc.md` — спецификация iPad-приложения и моста `ios-bridge` (модели, радар, повтор, сеть, кэш, локальный разбор, этапы I0-I10); пока только документ, кода приложения нет. demoparser2 (крейты `parser` и `csgoproto`) лежит в репозитории в `third_party/demoparser/` (README там: исходный коммит, отличия от оригинала, как обновлять); protobuf-код `csgoproto/src/protobuf.rs` закоммичен, `build.rs` убран, сеть при сборке не нужна; запуск `cargo run -p server`, тесты `cargo test -p server`.
+- `parser-doc.md`: specification of the `parser-core` crate; `docs/format.md`: the current JSON format (what is implemented, what is planned).
+- `plan.md`: plan of the whole project (Axum server, `ios-bridge`, SwiftUI iPad app). The parser is only its first part.
+- `server-doc.md`: server specification (API, parsing queue, storage, security, deployment, stages S1-S9). Implemented stages: S1 (skeleton: config, `/health`, errors, shutdown), S2 (`storage.rs`: match directory, `meta.json`, recovery after a restart), S3 (`POST /matches`: streaming upload to disk, deduplication), S4 (`jobs.rs`: parsing queue with limits, writing `match.json.gz`; the server depends on `parser-core` only as a library), S5 (`api/matches.rs`: list, status with progress, serving JSON with compression and `ETag`, deletion), S6 (`auth.rs`, `limits.rs`: `Authorization: Bearer` token, rate limit, limits on uploads and on the number of matches), S7 (tests of a restart and of serving a real demo, `server/scripts/load-test.sh`, server measurements in `docs/measurements.md`), S8 (`retention.rs`: cleanup by `RETENTION_DAYS`; `POST /matches/{id}/reparse`) and S9 (deployment: `Dockerfile`, `deploy/` with Compose, Caddy and instructions, `server healthcheck`). `ipad-doc.md`: specification of the iPad app and the `ios-bridge` bridge (models, radar, replay, network, cache, local parsing, stages I0-I10); the app itself is in `ios-app/`, its later plans are `next-plan.md`, `drawing-plan.md` and `interface-plan.md`. demoparser2 (the crates `parser` and `csgoproto`) is in the repository in `third_party/demoparser/` (README there: source commit, differences from the original, how to update); the protobuf code `csgoproto/src/protobuf.rs` is committed, `build.rs` is removed, the build needs no network; start with `cargo run -p server`, tests with `cargo test -p server`.
 
-Реализовано в `parser-core` (этапы 1-9): заголовок, игроки, раунды, снимки каждые 4 тика, экономика, вывод `tickRate`, события (убийства, урон, ослепления) и бомба, включая брошенную, гранаты с траекториями и областями дыма/огня, статистика игроков (`stats.rs`). Замеры: `docs/measurements.md`. Осталось по `parser-doc.md` разд. 7: проверка на полном матче и память/время на iPad (этап 10).
+Implemented in `parser-core` (stages 1-9): header, players, rounds, snapshots every 4 ticks, economy, `tickRate` inference, events (kills, damage, blinds) and the bomb, including a dropped one, grenades with trajectories and smoke/fire areas, player statistics (`stats.rs`). Measurements: `docs/measurements.md`. Left by `parser-doc.md` sec. 7: a check on a full match and memory/time on an iPad (stage 10).
 
-Команды: `cargo test -p parser-core` (интеграционный тест пропускается без `samples/test_demo.dem`, демки в git не лежат); `cargo run --release -p parser-core --example parse -- samples/test_demo.dem [out.json|out.json.gz]` печатает JSON (в stdout, если путь не задан) и прогресс в stderr; примеры `events`, `ticks` и `proj` — отладочные дампы сырых данных demoparser2.
+Commands: `cargo test -p parser-core` (the integration test is skipped without `samples/test_demo.dem`, demos are not in git); `cargo run --release -p parser-core --example parse -- samples/test_demo.dem [out.json|out.json.gz]` prints JSON (to stdout if no path is given) and progress to stderr; the examples `events`, `ticks` and `proj` are debug dumps of raw demoparser2 data.
 
-Эталон: `samples/test_demo.expected.json.gz` (полный JSON тестовой демки, сжатый). Тест `output_matches_the_reference_json` сравнивает с ним побайтно. Если формат изменён намеренно, пересоздай эталон командой `parse` выше с выходом `samples/test_demo.expected.json.gz` и закоммить. Без `samples/test_demo.dem` тесты на демке пропускаются. Полный матч (`samples/natus-vincere-vs-falcons-m1-ancient.dem`, 410 МБ, не в git): `cargo test --release -p parser-core --test full_match` (в debug очень медленно).
+Reference: `samples/test_demo.expected.json.gz` (the full JSON of the test demo, compressed). The test `output_matches_the_reference_json` compares with it byte by byte. If the format is changed on purpose, recreate the reference with the `parse` command above and the output `samples/test_demo.expected.json.gz`, and commit it. Without `samples/test_demo.dem` the tests on the demo are skipped. Full match (`samples/natus-vincere-vs-falcons-m1-ancient.dem`, 410 MB, not in git): `cargo test --release -p parser-core --test full_match` (very slow in debug).
 
-**Отклонение от спецификации:** по решению владельца в первую версию парсера входят позиция брошенной бомбы, статистика по игрокам и экономика (деньги, закупка, инвентарь). Документы (`parser-doc.md`, `plan.md`, `docs/format.md`) уже обновлены под это решение.
+**Deviation from the specification:** by the owner's decision the first version of the parser includes the position of a dropped bomb, player statistics and economy (money, buys, inventory). The documents (`parser-doc.md`, `plan.md`, `docs/format.md`) are already updated for this decision.
 
-## Процесс
+## Process
 
-Перед каждым push ветки для PR обновляй `summary.md` (корень репозитория): в нём должно быть актуальное описание сделанного (состояние, что реализовано, тесты, замеры, список PR, что осталось). Коммить его в той же ветке до push, в том числе в PR только с документацией.
+Before every push of a branch for a PR, update `summary.md` (repository root): it must have an up-to-date description of what is done (state, what is implemented, tests, measurements, list of PRs, what is left). Commit it in the same branch before the push, also in PRs with documentation only.
 
-Работа над сервером (`server/`) не должна менять `parser-core/`, `samples/`, `docs/format.md` и `docs/measurements.md`. Если изменение парсера действительно нужно, сначала опиши владельцу, что и зачем менять, и дождись подтверждения; без него парсер не трогай. Перед коммитом проверяй: `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` пуст.
+Work on the server (`server/`) must not change `parser-core/`, `samples/`, `docs/format.md` and `docs/measurements.md`. If a parser change is really needed, first describe to the owner what to change and why, and wait for confirmation; without it do not touch the parser. Before a commit check that `git diff --stat main -- parser-core samples docs/format.md docs/measurements.md` is empty.
 
-## Архитектура (planned)
+## Architecture (planned)
 
-`parser-core` — Rust-библиотека: `.dem` → компактный JSON для 2D-повтора. Один и тот же код должен собираться под сервер и под iOS (статическая библиотека через `ios-bridge`), поэтому:
+`parser-core` is a Rust library: `.dem` → compact JSON for a 2D replay. The same code must build for the server and for iOS (a static library through `ios-bridge`), so:
 
-- никаких зависимостей от Axum, Tokio, сети и платформенного кода; только `parser` (ядро demoparser2), `serde`, `serde_json`;
-- API синхронный (тяжёлый по CPU); поток выбирает вызывающая сторона. Публично: `parse_file(path, progress)`, `parse_bytes(&[u8], progress)`, `to_json`, `write_json`, `parse_file_to_json`; `progress: Option<&mut dyn FnMut(Progress)>` вызывается на границах шагов (внутри прохода ядро хука не даёт). Мусорный ввод даёт `Err`: проверяется сигнатура `PBDEMS2\0`, паники ядра ловятся `catch_unwind`, поэтому встраивающий код (`ios-bridge`) не должен собираться с `panic = "abort"`;
-- ядро demoparser2 принимает `&[u8]`, поэтому потокового чтения нет: файл читается через mmap. Хватит ли памяти на iPad 7 (3 ГБ) — проверить на этапе 9. Ядро не собирает события и состояние сущностей за один проход, поэтому `parse` читает демку трижды (события и ростер, тики игроков, снаряды).
-- имена свойств для тикового прохода переводятся через `parser::maps::FRIENDLY_NAMES_MAPPING`; steamid читать как `u64` (в `f64` теряется точность).
+- no dependencies on Axum, Tokio, the network or platform code; only `parser` (the demoparser2 core), `serde`, `serde_json`;
+- the API is synchronous (CPU-heavy); the caller chooses the thread. Public: `parse_file(path, progress)`, `parse_bytes(&[u8], progress)`, `to_json`, `write_json`, `parse_file_to_json`; `progress: Option<&mut dyn FnMut(Progress)>` is called at step boundaries (the core gives no hook inside a pass). Junk input gives `Err`: the signature `PBDEMS2\0` is checked, panics of the core are caught with `catch_unwind`, so embedding code (`ios-bridge`) must not be built with `panic = "abort"`;
+- the demoparser2 core takes `&[u8]`, so there is no streaming: the file is read through mmap. Whether the memory is enough on iPad 7 (3 GB) is to be checked in stage 9. The core does not collect events and entity state in one pass, so `parse` reads the demo three times (events and roster, player ticks, projectiles).
+- property names for the tick pass are translated with `parser::maps::FRIENDLY_NAMES_MAPPING`; read steamid as `u64` (`f64` loses precision).
 
-Модули: `lib.rs` (интерфейс), `parse_demo.rs` (всё общение с demoparser2: события и тики), `extract.rs` (сырые данные → раунды, снимки, гранаты, бомба), `models.rs` (структуры serde = JSON-контракт), `error.rs`. Тесты — на маленькой демке с эталонным JSON из `samples/`; формат фиксируется в `docs/format.md`.
+Modules: `lib.rs` (interface), `parse_demo.rs` (all communication with demoparser2: events and ticks), `extract.rs` (raw data → rounds, snapshots, grenades, bomb), `models.rs` (serde structures = JSON contract), `error.rs`. Tests are on a small demo with a reference JSON from `samples/`; the format is fixed in `docs/format.md`.
 
-## Контракт JSON (важные инварианты)
+## JSON contract (important invariants)
 
-- Обязательное `schemaVersion`; верхний уровень: `map`, `tickRate`, `players`, `weapons`, `rounds`.
-- Снимки каждые 4 тика; в раунде один общий массив `ticks`, у каждого игрока массивы `x,y,z,yaw,pitch,hp` той же длины (индекс совпадает с `ticks`).
-- Целые числа: координаты и углы в десятых долях; hp 0-100, `hp == 0` значит мёртв (отдельного флага нет).
-- Команда хранится один раз на игрока; оружие — список смен `(индекс снимка, id)` + словарь `weapons`.
-- События (убийства, урон, ослепления, раунды) — отдельные короткие списки с тиком в каждой записи.
-- Игровой таймер и патроны (этап N7b): в раунде `gameTimes`, `roundStarts`, `roundTime` и у бомбы `blowTime` (внутриигровой таймер читается из правил игры и установленной бомбы, не восстанавливается), у игрока `clip`/`reserve` (патроны активного оружия на каждом снимке; `-1`, если неизвестно или мёртв; запас читается из первого элемента массива `m_pReserveAmmo`, см. README вендоренного парсера).
-- Гранаты: траектория на каждом тике (излом после удара о стену виден сам), отдельных точек отскока нет; молотов и зажигательная это один тип `fire`.
+- Mandatory `schemaVersion`; top level: `map`, `tickRate`, `players`, `weapons`, `rounds`.
+- Snapshots every 4 ticks; a round has one shared `ticks` array, every player has arrays `x,y,z,yaw,pitch,hp` of the same length (the index matches `ticks`).
+- Whole numbers: coordinates and angles in tenths; hp 0-100, `hp == 0` means dead (there is no separate flag).
+- The team is stored once per player; weapons are a list of changes `(snapshot index, id)` + the `weapons` dictionary.
+- Events (kills, damage, blinds, rounds) are separate short lists with the tick in every entry.
+- Game timer and ammo (stage N7b): a round has `gameTimes`, `roundStarts`, `roundTime`, and the bomb has `blowTime` (the in-game timer is read from the game rules and the planted bomb, not inferred); a player has `clip`/`reserve` (ammo of the active weapon in every snapshot; `-1` if unknown or dead; the reserve is read from the first element of the `m_pReserveAmmo` array, see the README of the vendored parser).
+- Grenades: the trajectory is in every tick (the bend after a hit on a wall is visible by itself), there are no separate bounce points; molotov and incendiary are one type `fire`.
 
-## Известные особенности данных (не потерять)
+## Known data quirks (do not lose)
 
-- Последний снимок раунда не позже `endTick`, а последнее убийство приходит на тик `round_end`: в `hp` его может не быть, рисовать по `events.kills`.
-- Оружие в событиях (`ak47`) и в инвентаре/активном оружии (`AK-47`) называется по-разному, в `weapons` это разные записи; для статистики (этап 7a) нужна таблица соответствия.
-- `damage[].healthDmg` сырой: `stats.rs` режет его по предыдущему hp жертвы (hp начинается со 100 в каждом раунде). Урон по своим и самоубийства в статистику не идут.
-- События после `endTick` последнего раунда отбрасываются (завершение демки).
-- В CS2 нет события отскока гранаты, и отскоки не выводятся: траектория гранаты пишется на каждом тике (`grenades[].ticks/x/y/z`), излом после удара виден сам. Молотов и зажигательная это один тип `fire`. Колонки снарядов ядро отдаёт в `df`, а не в `projectiles` (оно пустое).
-- `round_end` бывает в двух видах: числа (старая демка) и строки `"CT"`/`"t_killed"` (новая); `parse_demo.rs` приводит оба к числовым кодам. Перед первым раундом приходит служебный `round_end` с номером 0, он игнорируется.
+- The last snapshot of a round is not later than `endTick`, and the last kill comes at the `round_end` tick: it may be missing in `hp`, draw by `events.kills`.
+- Weapons in events (`ak47`) and in the inventory/active weapon (`AK-47`) are named differently, they are different entries in `weapons`; statistics (stage 7a) need a matching table.
+- `damage[].healthDmg` is raw: `stats.rs` caps it by the victim's previous hp (hp starts at 100 in every round). Team damage and suicides do not go into the statistics.
+- Events after `endTick` of the last round are dropped (the end of the demo).
+- CS2 has no grenade bounce event and bounces are not inferred: the grenade trajectory is written in every tick (`grenades[].ticks/x/y/z`), the bend after a hit is visible by itself. Molotov and incendiary are one type `fire`. The core gives projectile columns in `df` and not in `projectiles` (which is empty).
+- `round_end` comes in two forms: numbers (an old demo) and strings `"CT"`/`"t_killed"` (a new one); `parse_demo.rs` brings both to number codes. Before the first round comes a service `round_end` with number 0, it is ignored.

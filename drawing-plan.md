@@ -1,31 +1,31 @@
-# План III: рисование поверх повтора
+# Plan III: drawing over the replay
 
-Составлен 2026-12-19 после закрытия плана II (`next-plan.md`). Новая версия добавляет одно: рисование поверх радара и карточек статистики во время просмотра раунда. Остальное приложение не меняется; любая правка вне списка ниже требует подтверждения владельца до реализации.
+Written 2026-12-19 after plan II (`next-plan.md`) was closed. The new version adds one thing: drawing over the radar and the statistics cards while watching a round. The rest of the app does not change; any change outside the list below needs the owner's confirmation before it is implemented.
 
-## 1. Решения владельца
+## 1. Owner's decisions
 
-- Открытие инструмента **не** ставит повтор на паузу: рисовать можно и на паузе, и во время воспроизведения. Пауза, скорость и таймлайн работают, пока инструмент открыт.
-- Рисунок остаётся на экране (и после закрытия инструмента) до выхода с экрана раунда; на диск не пишется.
-- Инструменты: цвет, прозрачность и толщина линии; перо, прямая, квадрат, круг; ластик в двух режимах на выбор (под пальцем или объект целиком); «Отменить действие»; «Очистить всё».
-- Не делаем: повтор отменённого (redo), текст, стрелки, заливку, сохранение и экспорт, привязку к тику.
+- Opening the tool does **not** pause the replay: one can draw both on pause and during playback. Pause, speed and the timeline work while the tool is open.
+- The drawing stays on the screen (also after the tool is closed) until the round screen is left; it is not written to disk.
+- Tools: colour, opacity and line width; pen, line, square, circle; an eraser with two modes to choose from (under the finger or the whole object); "Undo"; "Clear all".
+- Not done: redo, text, arrows, fill, saving and export, attachment to a tick.
 
-## 2. Как устроено
+## 2. How it works
 
-- `Domain/DrawingBoard.swift`: чистая логика (стиль, штрихи, шаги отмены, привязка). `Views/DrawingOverlay.swift`: `Canvas` и жест. `Views/DrawingToolbar.swift`: кнопка режима и палитра в навигационной панели. В старом коде меняется только `Views/ReplayView.swift`. `Views/EdgeSwipeBlocker.swift`: см. разд. 4.
-- **Координаты.** Элемент привязан к области, где начат (радар, карточки CT, карточки T), точки и толщина хранятся в долях её ширины. Рисунок на карте остаётся на месте при повороте, открытии легенды и скрытии панели. Рисунок на карточках виден только в той раскладке (широкой или узкой), где сделан; скрытая панель скрывает и его.
-- **Прозрачность** накладывается на штрих целиком (`drawLayer`), самопересечения не темнее.
-- **Управление** (таймлайн, пауза, скорость) исключено из области рисования. В режиме рисования касание карточки рисует, а не выбирает игрока.
-- **Отмена.** Шаг это штрих, фигура, движение ластика или «Очистить всё». Прерванное системой одиночное касание шагом не становится.
-- **Воспроизведение.** Слой не зависит от тика повтора, таймер 30 Гц его не перерисовывает.
-- **Ластик.** Касание его кнопки выбирает ластик и открывает его настройки (режим и размер); в «Стиле линии» их нет, размер от толщины линии не зависит (решение владельца). Под пальцем: след добавляется каждому задетому элементу в его координатах и вырезается (`destinationOut`), нарисованное позже не страдает; стёртый до конца элемент удаляется. Объект целиком: расстояние от следа до контура не больше радиуса ластика плюс половина толщины линии, стёртые участки не считаются.
+- `Domain/DrawingBoard.swift`: pure logic (style, strokes, undo steps, anchoring). `Views/DrawingOverlay.swift`: the `Canvas` and the gesture. `Views/DrawingToolbar.swift`: the mode button and the palette in the navigation bar. Of the old code only `Views/ReplayView.swift` changes. `Views/EdgeSwipeBlocker.swift`: see sec. 4.
+- **Coordinates.** An element is attached to the region where it was started (radar, CT cards, T cards), points and width are stored as fractions of the region's width. A drawing on the map stays in place when the screen rotates, the legend opens or a panel is hidden. A drawing on the cards is visible only in the layout (wide or narrow) where it was made; a hidden panel hides it too.
+- **Opacity** applies to the whole stroke (`drawLayer`), self-intersections are not darker.
+- **Controls** (timeline, pause, speed) are excluded from the drawing area. While drawing, touching a card draws and does not select the player.
+- **Undo.** A step is a stroke, a shape, an eraser movement or "Clear all". A single touch interrupted by the system does not become a step.
+- **Playback.** The layer does not depend on the replay tick, the 30 Hz timer does not redraw it.
+- **Eraser.** Touching its button selects the eraser and opens its settings (mode and size); they are not in "Line style", and the size does not depend on the line width (owner's decision). Under the finger: the trace is added to every touched element in its own coordinates and cut out (`destinationOut`), what is drawn later is not affected; an element erased completely is removed. Whole object: the distance from the trace to the outline is at most the eraser radius plus half of the line width, erased parts do not count.
 
-## 3. Этапы
+## 3. Stages
 
-Один этап это ветка и PR; push, PR и merge после «да» владельца. Правила тестов: `next-plan.md`, разд. 7.
+One stage is one branch and one PR; push, PR and merge after the owner's "yes". Test rules: `next-plan.md`, sec. 7.
 
-- **D1. Режим, перо, стиль** (`feature/drawing-pen`). **Сделано** и проверено на iPad 7 (`summary.md`, план III).
-- **D2. Фигуры и ластик** (`feature/drawing-shapes-eraser`). Прямая, квадрат, круг, оба режима ластика. **Сделано** (`summary.md`, план III); юнит-тесты прошли на iPad 7, фигуры и ластик владелец проверил на нём вручную.
+- **D1. Mode, pen, style** (`feature/drawing-pen`). **Done** and checked on iPad 7 (`summary.md`, plan III).
+- **D2. Shapes and eraser** (`feature/drawing-shapes-eraser`). Line, square, circle, both eraser modes. **Done** (`summary.md`, plan III); the unit tests passed on iPad 7, the owner checked the shapes and the eraser on it by hand.
 
-## 4. Жесты от левого края экрана
+## 4. Gestures from the left screen edge
 
-Штрих, начатый в поле левее карточек, система принимала за жест «назад»: раунд закрывался, рисунок пропадал. По решению владельца (2026-12-19) системные жесты от края («назад» и выезд списка матчей) отключены, только пока открыт инструмент рисования (`Views/EdgeSwipeBlocker.swift`); кнопка «назад» работает, после закрытия инструмента жесты возвращаются. Отключаются сами распознаватели жестов, а не `presentsWithGesture`: оно прячет и кнопку списка матчей (ошибка D1, исправлена в D2).
+The system took a stroke started in the margin left of the cards for the "back" gesture: the round closed and the drawing was lost. By the owner's decision (2026-12-19) the system edge gestures ("back" and opening the match list) are disabled only while the drawing tool is open (`Views/EdgeSwipeBlocker.swift`); the "back" button works, and the gestures return after the tool is closed. The gesture recognizers themselves are disabled, not `presentsWithGesture`: it also hides the match list button (a D1 bug, fixed in D2).

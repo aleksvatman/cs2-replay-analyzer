@@ -9,6 +9,6 @@ DerivedData/
 /ios-bridge/build/
 .DS_Store
 
-# радары карт — из файлов игры (авторские права Valve), см.
+# map radars come from the game files (Valve copyright), see
 # ios-app/CS2Analyzer/Resources/Maps/README.md
 /ios-app/CS2Analyzer/Resources/Maps/*.png

@@ -1,76 +1,76 @@
-# N1. Исследование: где можно прервать разбор демки
+# N1. Research: where the parsing of a demo can be interrupted
 
-> **Итог (2026-11-30):** владелец выбрал вариант B через вендоринг. Реализовано: вендоринг и переключение зависимости (этап N1b, PR №33), флаг отмены в циклах demoparser2 и `CancelToken` в `parser-core` (N2, PR №34), C-интерфейс `ios-bridge` (N3, PR №35). Ниже исходное исследование; расхождения с тем, что сделано, отмечены в разд. 3a.
+> **Outcome (2026-11-30):** the owner chose option B through vendoring. Implemented: vendoring and switching the dependency (stage N1b, PR No. 33), a cancel flag in the demoparser2 loops and `CancelToken` in `parser-core` (N2, PR No. 34), the C interface of `ios-bridge` (N3, PR No. 35). Below is the original research; the differences from what was done are noted in sec. 3a.
 
-Этап N1 плана II (`next-plan.md`). Только исследование: код не менялся. Дата: 2026-11-30. Версия demoparser2: коммит `ea9a82bf` (закреплён в `parser-core/Cargo.toml`).
+Stage N1 of plan II (`next-plan.md`). Research only: the code was not changed. Date: 2026-11-30. demoparser2 version: commit `ea9a82bf` (pinned in `parser-core/Cargo.toml`).
 
-## 1. Как устроен разбор сейчас
+## 1. How the parsing works now
 
-`parser-core` вызывает `Parser::new(inputs, ParsingMode::ForceSingleThreaded).parse_demo(data)` **три раза** (`parse_demo.rs`, строки 47, 242, 368, 472): события, тики игроков, снаряды. Каждый вызов внутри делает два шага:
+`parser-core` calls `Parser::new(inputs, ParsingMode::ForceSingleThreaded).parse_demo(data)` **three times** (`parse_demo.rs`, lines 47, 242, 368, 472): events, player ticks, projectiles. Every call makes two steps inside:
 
-1. `FirstPassParser::parse_demo`: быстрый проход по файлу (`first_pass/parser.rs`, `loop` со строки 95), около 0,06 с на повторных вызовах. Только в первом вызове он длиннее (0,08-0,78 с, холодный кэш файла).
-2. `SecondPassParser::start`: основной цикл по кадрам демки (`second_pass/parser.rs`, `loop` со строки 94). Здесь уходит почти всё время, потому что декодируются обновления сущностей.
+1. `FirstPassParser::parse_demo`: a quick pass over the file (`first_pass/parser.rs`, the `loop` from line 95), about 0.06 s in repeated calls. Only in the first call it is longer (0.08-0.78 s, a cold file cache).
+2. `SecondPassParser::start`: the main loop over the demo frames (`second_pass/parser.rs`, the `loop` from line 94). Almost all the time goes here, because entity updates are decoded.
 
-Режим принудительно однопоточный, поэтому `rayon` в нашем пути не участвует (на замере процесс занимает 95-99% одного ядра).
+The mode is forced to a single thread, so `rayon` does not take part in our path (in the measurement the process uses 95-99% of one core).
 
-**Хука отмены в demoparser2 нет.** В репозитории по `cancel`, `abort`, `AtomicBool` и `should_stop` нет ничего. Оба цикла это обычные `loop` по кадрам, которые выходят только по концу файла, `DemStop` или ошибке. Колбэка, итератора или флага в `ParserInputs` тоже нет. Ошибка `OutOfBytesError` в этих циклах превращается в обычный `break` и считается нормальным концом файла, поэтому подсунуть её снаружи нельзя.
+**demoparser2 has no cancel hook.** The repository has nothing for `cancel`, `abort`, `AtomicBool` or `should_stop`. Both loops are ordinary `loop`s over frames which end only at the end of the file, on `DemStop` or on an error. There is no callback, iterator or flag in `ParserInputs` either. The error `OutOfBytesError` turns into an ordinary `break` in these loops and counts as a normal end of the file, so it cannot be slipped in from outside.
 
-## 2. Замер длительности шагов
+## 2. Measuring the length of the steps
 
-Полный матч (410 МБ), Mac M1 Pro, release, два запуска подряд (`CS2_PROF=1`, моменты по прогрессу):
+Full match (410 MB), Mac M1 Pro, release, two runs in a row (`CS2_PROF=1`, the moments by progress):
 
-| Шаг | Mac, с | Оценка на iPad 7 (×2,8), с |
+| Step | Mac, s | Estimate for iPad 7 (×2.8), s |
 | --- | --- | --- |
-| Проход 1: события (`Events`) | 2,5-2,6 | около 7 |
-| Проход 2: тики игроков (`Players`) | 4,0-4,1 | около 11,5 |
-| Проход 3: снаряды (`Grenades`) | 2,9-3,0 | около 8 |
-| Сборка (`Assemble`) | 0,3 | около 1 |
-| Итого | около 9,8 | около 25-27 (измерено 25,2-25,4) |
+| Pass 1: events (`Events`) | 2.5-2.6 | about 7 |
+| Pass 2: player ticks (`Players`) | 4.0-4.1 | about 11.5 |
+| Pass 3: projectiles (`Grenades`) | 2.9-3.0 | about 8 |
+| Assembly (`Assemble`) | 0.3 | about 1 |
+| Total | about 9.8 | about 25-27 (measured 25.2-25.4) |
 
-Коэффициент 2,8 это отношение полного разбора на iPad 7 к Mac из `docs/measurements.md`. Распределение по шагам на самом iPad не измерялось, это оценка.
+The factor 2.8 is the ratio of a full parsing on iPad 7 to the Mac from `docs/measurements.md`. The distribution by steps on the iPad itself was not measured, it is an estimate.
 
-## 3. Варианты
+## 3. Options
 
-**Вариант 0. Только интерфейс.** Лист закрывается, результат отбрасывается, а разбор в фоне продолжается до конца. Нагрузку и память (около 850 МБ) это не снимает. Отдельным этапом не делаем.
+**Option 0. Interface only.** The sheet closes, the result is dropped, and the parsing goes on in the background to the end. This does not remove the load or the memory (about 850 MB). Not done as a separate stage.
 
-**Вариант A. Проверка флага между шагами, без правки demoparser2.** `CancelToken` проверяется на границах четырёх шагов и в цикле сборки. Правки только в `parser-core`, внешний код не трогаем.
-- Задержка отмены равна остатку текущего шага: в худшем случае около 11-12 с на iPad (проход 2), в среднем около трети общего времени, то есть 6-9 с. Для разбора на 25 с это почти половина: пользователь нажал «Отменить» и ждёт, пока память освободится.
-- Плюс: ничего внешнего не нужно.
+**Option A. Checking a flag between the steps, without changing demoparser2.** `CancelToken` is checked at the boundaries of the four steps and in the assembly loop. Changes only in `parser-core`, foreign code is not touched.
+- The cancelling delay equals the rest of the current step: in the worst case about 11-12 s on the iPad (pass 2), on average about a third of the total time, that is 6-9 s. For a parsing of 25 s it is almost a half: the user pressed "Cancel" and waits for the memory to be freed.
+- Plus: nothing external is needed.
 
-**Вариант B. Правка demoparser2 (форк).** В `ParserInputs` добавляется необязательный `cancel: Option<Arc<AtomicBool>>`, в `DemoParserError` новый вариант `Cancelled`, и в обоих циклах кадров (`first_pass/parser.rs:95`, `second_pass/parser.rs:94`) на каждой итерации проверяется флаг. Оценка правки: около 15-25 строк в 3-4 файлах.
-- Задержка отмены порядка миллисекунд (один кадр демки). При возврате `Err` вызов разворачивается, память освобождается сразу.
-- Минус: нужен собственный форк `LaihoE/demoparser`, потому что крейт `parser` не опубликован на crates.io и закреплён по git-коммиту. `parser-core/Cargo.toml` переключается на форк (`git = ..., rev = ...`), в `Dockerfile` обновляется `PROTO_COMMIT`/зависимость при необходимости. Форк это новый публичный репозиторий в вашем GitHub-аккаунте, поэтому его создание только по вашему «да». Правку придётся переносить при каждом обновлении demoparser2.
-- Вендоринг (проверено, см. разд. 3a) оказался реальнее форка: код `parser` и `csgoproto` занимает всего около 2,6 МБ, новых репозиториев не нужно.
+**Option B. Changing demoparser2 (a fork).** An optional `cancel: Option<Arc<AtomicBool>>` is added to `ParserInputs`, a new variant `Cancelled` to `DemoParserError`, and in both frame loops (`first_pass/parser.rs:95`, `second_pass/parser.rs:94`) the flag is checked at every iteration. Estimate of the change: about 15-25 lines in 3-4 files.
+- The cancelling delay is of the order of milliseconds (one demo frame). On returning `Err` the call unwinds, the memory is freed at once.
+- Minus: our own fork of `LaihoE/demoparser` is needed, because the crate `parser` is not published on crates.io and is pinned by a git commit. `parser-core/Cargo.toml` switches to the fork (`git = ..., rev = ...`), in the `Dockerfile` `PROTO_COMMIT`/the dependency is updated if needed. A fork is a new public repository in your GitHub account, so it is created only after your "yes". The change will have to be carried over at every demoparser2 update.
+- Vendoring (checked, see sec. 3a) turned out more practical than a fork: the code of `parser` and `csgoproto` takes only about 2.6 MB, no new repositories are needed.
 
-**Вариант C. Предложить правку в upstream** (`LaihoE/demoparser`). Не зависит от нас по срокам и не гарантирует принятия. Можно параллельно с B, но опираться на него нельзя.
+**Option C. Proposing the change upstream** (`LaihoE/demoparser`). The timing does not depend on us and acceptance is not guaranteed. It can go in parallel with B, but cannot be relied on.
 
-**Вариант D. Принудительное завершение потока или процесса.** На iOS приложение не может запускать дочерние процессы, а убить поток Rust безопасно нельзя (утечки и повреждение состояния). Не рассматриваем.
+**Option D. Forced termination of a thread or process.** On iOS an app cannot start child processes, and a Rust thread cannot be killed safely (leaks and corrupted state). Not considered.
 
-## 3a. Проверка вендоринга (2026-11-30)
+## 3a. Checking the vendoring (2026-11-30)
 
-В временной копии проекта (не в репозитории) `parser` и `csgoproto` положены в `third_party/demoparser/` **без** `GameTracking-CS2`, `target`, `test_demo.dem` и без `csgoproto/build.rs`, `parser-core` подключён через `path`. Результат:
+In a temporary copy of the project (not in the repository) `parser` and `csgoproto` were put into `third_party/demoparser/` **without** `GameTracking-CS2`, `target`, `test_demo.dem` and without `csgoproto/build.rs`, and `parser-core` was connected through `path`. The result:
 
-- Размер вендоренного кода 2,6 МБ (`parser/src` 1,5 МБ, `csgoproto/src` 1,1 МБ, из них сгенерированный `protobuf.rs` 474 КБ).
-- `cargo test --release -p parser-core` проходит целиком, включая побайтное сравнение с эталоном `output_matches_the_reference_json` (тесты на полном матче в копии пропускаются: демки там нет).
-- Сборка `parser-core` проходит под `aarch64-apple-ios` и `aarch64-apple-ios-sim`.
-- Побочная находка (проверено на временной копии): `csgoproto/build.rs` при каждой сборке клонирует `GameTracking-CS2` из сети и **перегенерирует** `protobuf.rs`; рабочая копия уже отличается от закоммиченной (216 добавлений, 147 удалений). Поэтому сейчас сборки без закреплённого коммита недетерминированы, а `Dockerfile` обходит это через `PROTO_COMMIT`. Вендоринг с зафиксированным `protobuf.rs` и без `build.rs` делает сборку воспроизводимой и офлайн. **Расхождение с тем, что сделано:** в проверке на копии был взят `protobuf.rs` из закоммиченного состояния `ea9a82b`; в PR №33 вместо него закоммичен тот, что был сгенерирован из `GameTracking-CS2` `cce7bf1f` (коммит прежнего `PROTO_COMMIT`, на нём шли все прежние сборки и замеры), чтобы поведение не менялось. Эталон проходит с обоими.
-- Не проверялось в копии (позже проверено в PR №33): `ios-bridge` в Xcode и на устройстве, полный матч. Сервер и `Dockerfile` по решению владельца не проверяются и не меняются (образ нужен только серверу, который не используется).
+- The size of the vendored code is 2.6 MB (`parser/src` 1.5 MB, `csgoproto/src` 1.1 MB, of which the generated `protobuf.rs` is 474 KB).
+- `cargo test --release -p parser-core` passes completely, including the byte-by-byte comparison with the reference `output_matches_the_reference_json` (tests on the full match are skipped in the copy: the demo is not there).
+- `parser-core` builds for `aarch64-apple-ios` and `aarch64-apple-ios-sim`.
+- A side finding (checked on the temporary copy): at every build `csgoproto/build.rs` clones `GameTracking-CS2` from the network and **regenerates** `protobuf.rs`; the working copy already differs from the committed one (216 additions, 147 deletions). So builds without a pinned commit are not deterministic now, and the `Dockerfile` works around it with `PROTO_COMMIT`. Vendoring with a fixed `protobuf.rs` and without `build.rs` makes the build reproducible and offline. **Difference from what was done:** the check on the copy used the `protobuf.rs` from the committed state `ea9a82b`; PR No. 33 commits instead the one generated from `GameTracking-CS2` `cce7bf1f` (the commit of the former `PROTO_COMMIT`, on which all the previous builds and measurements were made), so that the behaviour does not change. The reference passes with both.
+- Not checked in the copy (checked later in PR No. 33): `ios-bridge` in Xcode and on a device, the full match. By the owner's decision the server and the `Dockerfile` are neither checked nor changed (the image is needed only by the server, which is not used).
 
-Новая рекомендация: вариант B реализовывать как **вендоринг в `third_party/demoparser/`**, а не форк.
+New recommendation: implement option B as **vendoring in `third_party/demoparser/`**, not a fork.
 
-## 4. Рекомендация
+## 4. Recommendation
 
-Делать **вариант B** (форк с проверкой флага в двух циклах), а блок `parser-core`/`ios-bridge`/приложение из `next-plan.md` (N2-N4) оставить без изменений: токен отмены в нашем API нужен при любом варианте. Если форк создавать не хотите, делаем **вариант A** как есть в плане: он даёт корректную отмену без утечек, но с ожиданием до нескольких секунд (по оценке до 12 с на iPad).
+Do **option B** (a fork with a flag check in two loops), and leave the `parser-core`/`ios-bridge`/app block of `next-plan.md` (N2-N4) unchanged: the cancel token in our API is needed with any option. If you do not want to create a fork, we do **option A** as it is in the plan: it gives correct cancelling without leaks, but with a wait of up to several seconds (by estimate up to 12 s on the iPad).
 
-Можно и в два шага: N2-N4 сначала на варианте A (флаг между шагами), позже заменить проверку на форк без изменения API (токен тот же, меняется только глубина проверки). Тогда пользователь получит работающую отмену быстро, а скорость отмены улучшится отдельным небольшим PR.
+It can also be done in two steps: N2-N4 first on option A (a flag between the steps), later replace the check with the fork without changing the API (the token is the same, only the depth of the check changes). Then the user gets working cancelling quickly, and the cancelling speed improves in a separate small PR.
 
-## 5. Что нужно от владельца
+## 5. What is needed from the owner
 
-1. Выбрать вариант: A, B или A сейчас и B позже.
-2. Если B или A+B: разрешить вендоринг `parser` и `csgoproto` в `third_party/demoparser/` (около 2,6 МБ чужого кода в репозитории, лицензия оригинала сохраняется) и смену зависимости `parser-core` на `path`. Это правка `parser-core/Cargo.toml` и, возможно, `Dockerfile`/`server`, поэтому нужно ваше «да». Форк на GitHub как альтернатива остаётся.
+1. Choose an option: A, B, or A now and B later.
+2. If B or A+B: allow vendoring `parser` and `csgoproto` in `third_party/demoparser/` (about 2.6 MB of foreign code in the repository, the original licence is kept) and changing the `parser-core` dependency to `path`. This changes `parser-core/Cargo.toml` and perhaps `Dockerfile`/`server`, so your "yes" is needed. A GitHub fork remains as an alternative.
 
-## 6. Ограничения этого исследования
+## 6. Limits of this research
 
-- Правка варианта B не собиралась и не запускалась, оценка основана на чтении циклов. Реальную задержку отмены проверит тест в N2/N3.
-- Длительность шагов на самом iPad не измерялась (оценка по Mac и общему коэффициенту).
-- Время холодного первого вызова (до 0,78 с в одном из двух запусков) связано с кэшем файла и в оценку не входит.
+- The change of option B was neither built nor run, the estimate is based on reading the loops. The real cancelling delay will be checked by a test in N2/N3.
+- The length of the steps on the iPad itself was not measured (an estimate from the Mac and the common factor).
+- The time of the cold first call (up to 0.78 s in one of the two runs) is related to the file cache and is not in the estimate.
