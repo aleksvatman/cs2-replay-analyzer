@@ -5,18 +5,18 @@ struct GrenadeCount: Equatable {
     let count: Int
 }
 
-/// Строка панели команды (этап N7): ник, здоровье и инвентарь вместо роли игрока (как в референсе
-/// трансляции).
+/// Row of a team panel (stage N7): name, health and inventory instead of the player's role (as in the
+/// broadcast reference).
 struct TeamPanelRow: Equatable, Identifiable {
     var id: Int { playerIndex }
-    /// Номер 1-5 в своей команде в этом раунде; тот же номер рисуется у точки на радаре.
+    /// Number 1-5 in the team in this round; the same number is drawn in the dot on the radar.
     let slot: Int
     let playerIndex: Int
     let name: String
     let isAlive: Bool
-    /// 0 у мёртвого.
+    /// 0 for a dead player.
     let hp: Int
-    /// Читаемые названия; `nil` у мёртвого игрока или если предмета нет.
+    /// Readable names; `nil` for a dead player or if there is no such item.
     let activeWeapon: String?
     let primary: String?
     let pistol: String?
@@ -26,14 +26,14 @@ struct TeamPanelRow: Equatable, Identifiable {
     let hasHelmet: Bool
     let hasDefuseKit: Bool
     let money: Int?
-    /// Убийства и смерти за матч к этому тику (`KillTally`).
+    /// Kills and deaths of the match by this tick (`KillTally`).
     let kills: Int
     let deaths: Int
-    /// Патроны активного оружия; `nil`, если в руке не стрелковое оружие, игрок мёртв или данных нет.
+    /// Ammo of the active weapon; `nil` if it is not a firearm, the player is dead or there is no data.
     var ammo: Ammo? = nil
 }
 
-/// Патроны: в обойме и запас для перезарядки.
+/// Ammo: in the magazine and in reserve.
 struct Ammo: Equatable {
     let clip: Int
     let reserve: Int
@@ -44,13 +44,13 @@ struct TeamPanel: Equatable {
     let rows: [TeamPanelRow]
 }
 
-/// Собирает панели команд на заданный тик. Чистая функция данных раунда: ни экрана, ни часов.
+/// Builds the team panels for a given tick. A pure function of the round data: no screen, no clock.
 enum TeamPanelBuilder {
-    /// Порядок гранат в строке: как на радаре (флеш, дым, HE, огонь, муляж).
+    /// Order of grenades in the row: as on the radar (flash, smoke, HE, fire, decoy).
     private static let grenadeOrder: [GrenadeKind] = [.flash, .smoke, .he, .fire, .decoy]
 
-    /// Номер игрока в своей команде в раунде (по возрастанию `Player.index`); игроки без стороны
-    /// в раунде номера не получают.
+    /// Player number in the team in this round (by ascending `Player.index`); players without a side
+    /// in the round get no number.
     static func slots(match: MatchModel, round: Round) -> [Int: Int] {
         var result: [Int: Int] = [:]
         var next: [Team: Int] = [.t: 1, .ct: 1]
@@ -62,7 +62,7 @@ enum TeamPanelBuilder {
         return result
     }
 
-    /// Две панели: CT, затем T. Команда без игроков в раунде даёт панель с пустым списком.
+    /// Two panels: CT, then T. A team without players in the round gives a panel with an empty list.
     static func panels(match: MatchModel, round: Round, tick: Int) -> [TeamPanel] {
         let slots = slots(match: match, round: round)
         let tally = KillTally.tally(match: match, round: round, tick: tick)
@@ -90,7 +90,7 @@ enum TeamPanelBuilder {
         let money = track.money.indices.contains(index) ? track.money[index] : nil
 
         guard alive else {
-            // Мёртвый: инвентарь выпал, показывать нечего (строка рисуется приглушённой).
+            // Dead: the inventory was dropped, there is nothing to show (the row is drawn dimmed).
             return TeamPanelRow(
                 slot: slot, playerIndex: player.index, name: player.name, isAlive: false, hp: 0,
                 activeWeapon: nil, primary: nil, pistol: nil, grenades: [], hasBomb: false,
@@ -119,8 +119,8 @@ enum TeamPanelBuilder {
         }
         let inventory = RoundSnapshot.inventory(track, atSnapshot: index)
         let active = RoundSnapshot.activeWeaponId(track, atSnapshot: index).flatMap(name(ofItem:))
-        // Патроны есть смысл показывать только у стрелкового оружия: у гранаты `reserve` — число
-        // таких гранат, у ножа значения не имеют смысла (`docs/format.md`).
+        // Ammo makes sense only for firearms: for a grenade `reserve` is the number
+        // of such grenades, for a knife the values mean nothing (`docs/format.md`).
         var ammo: Ammo?
         if let active, track.clip?.indices.contains(index) == true, track.reserve?.indices.contains(index) == true {
             switch InventoryItemKind.kind(ofItemNamed: active) {

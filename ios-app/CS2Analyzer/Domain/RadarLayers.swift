@@ -1,6 +1,6 @@
 import Foundation
 
-/// Какую команду выделять на радаре и в панелях (этап N7): остальные приглушаются, но не прячутся.
+/// Which team to highlight on the radar and in the panels (stage N7): the other is dimmed, not hidden.
 enum TeamFilter: String, Codable, CaseIterable, Identifiable {
     case all
     case t
@@ -8,7 +8,7 @@ enum TeamFilter: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// `nil` (сторона игрока в раунде неизвестна) проходит только фильтр «все».
+    /// `nil` (the player's side in the round is unknown) passes only the "all" filter.
     func includes(_ team: Team?) -> Bool {
         switch self {
         case .all: return true
@@ -18,17 +18,17 @@ enum TeamFilter: String, Codable, CaseIterable, Identifiable {
     }
 }
 
-/// Слои радара и фильтр команды (этап N7). Чистое значение: что именно показывать при данных
-/// переключателях решают методы `shows…`, а не `ReplayView` — так правила проверяются без экрана.
-/// Хранится в `UserDefaults` через `RadarLayersStore`.
+/// Radar layers and the team filter (stage N7). A pure value: what to show with the given
+/// switches is decided by the `shows…` methods and not by `ReplayView`, so the rules are checked without a screen.
+/// Stored in `UserDefaults` through `RadarLayersStore`.
 struct RadarLayers: Codable, Equatable {
     var grenades = true
     var bomb = true
-    /// Линии убийца-жертва на радаре (лента убийств остаётся всегда).
+    /// Killer-victim lines on the radar (the kill feed always stays).
     var kills = true
-    /// Подписи игроков (номер и ник) у точек на радаре.
+    /// Player labels (number and name) next to the dots on the radar.
     var labels = true
-    /// Панели команд с здоровьем и инвентарём.
+    /// Team panels with health and inventory.
     var panels = true
     var team: TeamFilter = .all
 
@@ -36,9 +36,9 @@ struct RadarLayers: Codable, Equatable {
 
     init() {}
 
-    /// Недостающие ключи берутся по умолчанию: слой, добавленный в новой версии приложения, не
-    /// сбрасывает остальные сохранённые настройки. Значение неверного типа — ошибка декодирования
-    /// (`RadarLayersStore` тогда возвращает настройки по умолчанию целиком).
+    /// Missing keys get default values: a layer added in a new version of the app does not
+    /// reset the other saved settings. A value of a wrong type is a decoding error
+    /// (`RadarLayersStore` then returns the default settings as a whole).
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         grenades = try c.decodeIfPresent(Bool.self, forKey: .grenades) ?? true
@@ -49,30 +49,30 @@ struct RadarLayers: Codable, Equatable {
         team = try c.decodeIfPresent(TeamFilter.self, forKey: .team) ?? .all
     }
 
-    // MARK: - Что показывать
+    // MARK: - What to show
 
-    /// Прозрачность команды, не выбранной в фильтре: почти незаметна, но видна (этап N7).
+    /// Opacity of a team not chosen in the filter: barely noticeable but visible (stage N7).
     static let dimmedOpacity = 0.18
 
-    /// 1, если команда проходит фильтр, иначе `dimmedOpacity`. Фильтр ничего не прячет, а лишь
-    /// приглушает: информация о другой команде остаётся на радаре и в панелях.
+    /// 1 if the team passes the filter, otherwise `dimmedOpacity`. The filter hides nothing, it only
+    /// dims: the information about the other team stays on the radar and in the panels.
     func opacity(forTeam playerTeam: Team?) -> Double {
         team.includes(playerTeam) ? 1 : Self.dimmedOpacity
     }
 
-    /// Точка игрока (и подпись, направление взгляда): `nil` — не рисовать (стороны в раунде нет),
-    /// иначе прозрачность по фильтру команды.
+    /// Player dot (with the label and the view direction): `nil` means do not draw (no side in the round),
+    /// otherwise the opacity by the team filter.
     func playerOpacity(team playerTeam: Team?) -> Double? {
         playerTeam == nil ? nil : opacity(forTeam: playerTeam)
     }
 
-    /// Граната: `nil` — слой выключен, иначе прозрачность по команде бросившего.
+    /// Grenade: `nil` means the layer is off, otherwise the opacity by the thrower's team.
     func grenadeOpacity(throwerTeam: Team?) -> Double? {
         grenades ? opacity(forTeam: throwerTeam) : nil
     }
 
-    /// Линия убийства: `nil` — слой выключен, иначе она ярка, если выбрана команда хотя бы одного
-    /// из двоих (иначе при фильтре почти пропали бы убийства между командами).
+    /// Kill line: `nil` means the layer is off, otherwise it is bright if the team of at least one
+    /// of the two is chosen (or kills between the teams would almost vanish under the filter).
     func killOpacity(killerTeam: Team?, victimTeam: Team?) -> Double? {
         guard kills else { return nil }
         return max(opacity(forTeam: killerTeam), opacity(forTeam: victimTeam))
@@ -82,7 +82,7 @@ struct RadarLayers: Codable, Equatable {
 
     func showsLabels() -> Bool { labels }
 
-    /// Панель команды: `nil` — панели выключены, иначе прозрачность по фильтру.
+    /// Team panel: `nil` means the panels are off, otherwise the opacity by the filter.
     func panelOpacity(for panelTeam: Team) -> Double? {
         panels ? opacity(forTeam: panelTeam) : nil
     }

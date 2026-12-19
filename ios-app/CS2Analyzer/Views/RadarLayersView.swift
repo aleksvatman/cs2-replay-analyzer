@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Переключатели слоёв радара и фильтр команды (этап N7): открывается из тулбара повтора.
+/// Radar layer switches and the team filter (stage N7): opened from the replay toolbar.
 struct RadarLayersView: View {
     @Binding var layers: RadarLayers
 

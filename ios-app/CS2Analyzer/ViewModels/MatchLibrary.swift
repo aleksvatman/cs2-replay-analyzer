@@ -1,9 +1,9 @@
 import Foundation
 import Observation
 
-/// Список матчей: подложенные вручную в `Resources/SampleMatches` (этап I2) плюс разобранные
-/// на устройстве и закэшированные в `MatchStore` (этап I9). Источник скрыт за этим классом —
-/// остальной код про `MatchStore`/подложенные файлы ничего не знает, только про `items` и
+/// List of matches: the ones bundled in `Resources/SampleMatches` (stage I2) plus the ones parsed
+/// on the device and cached in `MatchStore` (stage I9). The source is hidden behind this class:
+/// the rest of the code knows nothing about `MatchStore` and bundled files, only about `items` and
 /// `match(for:)`.
 ///
 /// The initializer reads nothing: the samples take seconds to decode on an old iPad, so `load()` does it in
@@ -11,8 +11,8 @@ import Observation
 @Observable
 final class MatchLibrary {
     private(set) var items: [MatchSummary] = []
-    /// Ошибки загрузки отдельных подложенных матчей (не должны случаться при обычной
-    /// сборке — список фиксирован, — но сбой одного файла не должен прятать остальные).
+    /// Loading errors of single bundled matches (they should not happen in a normal
+    /// build, the list is fixed, but one broken file must not hide the others).
     private(set) var loadErrors: [String] = []
     /// `true` from the start until `load()` has finished.
     private(set) var isLoading = true
@@ -55,18 +55,18 @@ final class MatchLibrary {
         refreshCached()
     }
 
-    /// Суммарный размер кэша в байтах, для экрана настроек.
+    /// Total cache size in bytes, for the settings screen.
     var cacheSizeBytes: Int { store.totalSizeBytes }
 
-    /// Удаляет закэшированный матч вручную (этап I6) — не действует на подложенные вручную
-    /// образцы (`sample-mirage`/`sample-ancient`): их в `store` просто нет.
+    /// Deletes a cached match by hand (stage I6); does nothing to the bundled samples
+    /// (`sample-mirage`/`sample-ancient`): they are simply not in `store`.
     func deleteCached(id: String) {
         store.delete(id: id)
         refreshCached()
     }
 
-    /// Подгоняет кэш под текущий лимит настроек прямо сейчас — после смены лимита в
-    /// `SettingsView`, не дожидаясь следующего импорта.
+    /// Fits the cache into the current limit right now, after the limit is changed in
+    /// `SettingsView`, without waiting for the next import.
     func enforceCacheLimit() {
         store.enforceSizeLimit(maxBytes: settings.maxCacheBytes)
         refreshCached()
@@ -125,14 +125,14 @@ final class MatchLibrary {
         return try MatchModel.decode(from: json)
     }
 
-    /// Разбирает выбранную демку на устройстве (этап I9) и добавляет результат в список.
-    /// Хэширует файл первым делом: если демка уже разобрана и версия формата не устарела,
-    /// повторный разбор пропускается (`ipad-doc.md` разд. 9). `onProgress` зовётся с фонового
-    /// потока — вызывающая сторона сама решает, как и когда переключиться на главный.
+    /// Parses the chosen demo on the device (stage I9) and adds the result to the list.
+    /// Hashes the file first: if the demo is already parsed and the format version is current,
+    /// it is not parsed again (`ipad-doc.md` sec. 9). `onProgress` is called from a background
+    /// thread, the caller decides how and when to switch to the main one.
     ///
-    /// `cancellation` (этап N4): отмена прерывает хеширование и разбор, а также не даёт записать
-    /// уже готовый результат в кэш — после отмены в `MatchStore` и в списке ничего не появляется,
-    /// временный файл удаляется; бросает `LocalParserError.cancelled`.
+    /// `cancellation` (stage N4): cancelling interrupts the hashing and the parsing and also keeps
+    /// a finished result out of the cache: nothing appears in `MatchStore` or in the list,
+    /// the temporary file is deleted, `LocalParserError.cancelled` is thrown.
     @discardableResult
     func importDemo(
         at url: URL,

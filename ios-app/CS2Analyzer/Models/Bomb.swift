@@ -5,7 +5,7 @@ enum BombEnd: String, Codable, Equatable {
     case defused
 }
 
-/// Бомба одного раунда. Поля установки/конца — `nil`, если этого не было.
+/// Bomb of one round. The plant and end fields are `nil` if it did not happen.
 struct Bomb: Codable, Equatable {
     var plantTick: Int?
     var x: Int?
@@ -15,20 +15,20 @@ struct Bomb: Codable, Equatable {
     var endTick: Int?
     var endType: BombEnd?
     var defuser: Int?
-    /// Кто держит бомбу до установки: `[индекс снимка, игрок]`, игрок `-1` значит на земле.
+    /// Who holds the bomb before the plant: `[snapshot index, player]`, player `-1` means it is on the ground.
     var carrier: [BombCarrier] = []
-    /// Позиция бомбы на каждом снимке от начала раунда до установки (префикс `Round.ticks`).
+    /// Bomb position in every snapshot from the start of the round to the plant (a prefix of `Round.ticks`).
     var trackX: [Int] = []
     var trackY: [Int] = []
     var trackZ: [Int] = []
-    /// Выброс и подбор бомбы.
+    /// Bomb drops and pickups.
     var drops: [BombSpot] = []
     var pickups: [BombSpot] = []
-    /// Игровое время взрыва установленной бомбы, миллисекунды; `nil`, если не ставили или данных нет.
+    /// Game time of the planted bomb's explosion, milliseconds; `nil` if it was not planted or there is no data.
     var blowTime: Int?
 }
 
-/// `[индекс снимка, игрок]`.
+/// `[snapshot index, player]`.
 struct BombCarrier: Codable, Equatable {
     var snapshotIndex: Int
     var player: Int
@@ -51,7 +51,7 @@ struct BombCarrier: Codable, Equatable {
     }
 }
 
-/// `[tick, игрок, x, y, z]`: позиция игрока по ближайшему снимку.
+/// `[tick, player, x, y, z]`: the player's position in the nearest snapshot.
 struct BombSpot: Codable, Equatable {
     var tick: Int
     var player: Int

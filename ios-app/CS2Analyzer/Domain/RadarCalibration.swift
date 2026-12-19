@@ -1,35 +1,35 @@
 import Foundation
 
-/// Калибровка радара одной карты (этап I3, `ipad-doc.md` разд. 6). Числа — `pos_x`,
-/// `pos_y`, `scale` из игрового `resource/overviews/<карта>.txt` (формат HLTV overview),
-/// см. `Resources/Maps/README.md` — откуда они взяты и как добавить картинку радара.
+/// Radar calibration of one map (stage I3, `ipad-doc.md` sec. 6). The numbers are `pos_x`,
+/// `pos_y`, `scale` from the game's `resource/overviews/<map>.txt` (HLTV overview format),
+/// see `Resources/Maps/README.md` for where they come from and how to add a radar image.
 struct RadarCalibration: Codable, Equatable {
     var map: String
-    /// Имя файла картинки радара (её самой в репозитории нет, см. README рядом).
+    /// File name of the radar image (the image itself is not in the repository, see the README next to it).
     var image: String
     var posX: Double
     var posY: Double
     var scale: Double
-    /// Сторона квадратного радара в пикселях (обычно 1024 у карт CS2/CS:GO).
+    /// Side of the square radar in pixels (usually 1024 for CS2/CS:GO maps).
     var imageSize: Double = 1024
-    /// Карты с несколькими уровнями (Nuke, Vertigo) — не в первой версии; пустой список
-    /// у обычных карт. Поле заведено сразу, чтобы не ломать формат калибровки позже.
+    /// Maps with several levels (Nuke, Vertigo) are not in the first version; the list is empty
+    /// for ordinary maps. The field exists from the start so as not to break the calibration format later.
     var levels: [RadarLevel] = []
 }
 
 struct RadarLevel: Codable, Equatable {
     var name: String
     var image: String
-    /// Порог высоты (`z`, десятые игровой единицы): выше этого — верхний уровень.
+    /// Height threshold (`z`, tenths of a game unit): the upper level is above it.
     var zThreshold: Int
 }
 
-/// Загрузка калибровки из бандла приложения (`Resources/Maps/<карта>.json`).
+/// Loads the calibration from the app bundle (`Resources/Maps/<map>.json`).
 enum RadarCalibrationStore {
     private static var cache: [String: RadarCalibration?] = [:]
 
-    /// `nil`, если калибровки для карты нет — приложение должно показать предупреждение,
-    /// а не считать это ошибкой (не у всех карт калибровка будет в первой версии).
+    /// `nil` if the map has no calibration: the app must show a warning
+    /// and not treat it as an error (not every map has a calibration in the first version).
     static func calibration(for map: String, bundle: Bundle = .main) -> RadarCalibration? {
         if let cached = cache[map] {
             return cached

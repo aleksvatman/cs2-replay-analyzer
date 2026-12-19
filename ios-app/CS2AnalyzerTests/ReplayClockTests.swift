@@ -12,15 +12,15 @@ final class ReplayClockTests: XCTestCase {
     func testResetStopsPlaybackAndRewindsToTheStartOfTheRound() {
         let clock = ReplayClock(startTick: 100, endTick: 500, tickRate: 64)
         clock.togglePlay()
-        clock.advance(by: 2) // 128 тиков -> 228
+        clock.advance(by: 2) // 128 ticks -> 228
         XCTAssertEqual(clock.tick, 228)
         clock.speed = .double
         clock.reset()
         XCTAssertFalse(clock.isPlaying)
         XCTAssertEqual(clock.tick, 100)
         clock.advance(by: 1)
-        XCTAssertEqual(clock.tick, 100, "после сброса время не идёт, пока не нажали «играть»")
-        XCTAssertEqual(clock.speed, .double, "скорость — настройка пользователя, сброс её не трогает")
+        XCTAssertEqual(clock.tick, 100, "after a reset the time does not run until \"play\" is pressed")
+        XCTAssertEqual(clock.speed, .double, "the speed is a user setting, a reset does not touch it")
     }
 
     func testAdvanceDoesNothingWhilePaused() {
@@ -29,7 +29,7 @@ final class ReplayClockTests: XCTestCase {
         XCTAssertEqual(clock.tick, 100)
     }
 
-    /// Один тик продвижения в секунду при `tickRate=64` и скорости 1x — 64 тика.
+    /// One second of playback at `tickRate=64` and speed 1x is 64 ticks.
     func testAdvanceMovesByTickRateAtNormalSpeed() {
         let clock = ReplayClock(startTick: 100, endTick: 1000, tickRate: 64)
         clock.isPlaying = true
@@ -56,7 +56,7 @@ final class ReplayClockTests: XCTestCase {
     func testSnapshotIndexMatchesStepOfFour() {
         let clock = ReplayClock(startTick: 1000, endTick: 2000, tickRate: 64)
         clock.seek(toTick: 1017)
-        // (1017 - 1000) / 4 = 4 (целочисленно).
+        // (1017 - 1000) / 4 = 4 (integer division).
         XCTAssertEqual(clock.snapshotIndex(), 4)
     }
 
@@ -76,10 +76,10 @@ final class ReplayClockTests: XCTestCase {
         XCTAssertTrue(clock.isPlaying)
     }
 
-    /// На 1x один игровой тик должен соответствовать ровно 1/`tickRate` реального времени,
-    /// то есть раунд проигрывается в реальном времени. `advance(by:)` вызывается часто
-    /// маленькими шагами (как таймер на 30 Гц), чтобы проверить именно накопленную ошибку
-    /// округления за весь раунд, а не один большой шаг.
+    /// At 1x one game tick must equal exactly 1/`tickRate` of real time,
+    /// that is, the round is played in real time. `advance(by:)` is called often
+    /// with small steps (like a 30 Hz timer) to check the accumulated rounding error
+    /// over a whole round and not one big step.
     func testRealTimePlaybackMatchesRoundDurationAtNormalSpeed() {
         let tickRate = 64
         let roundTicks = 8904

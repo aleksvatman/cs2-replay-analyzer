@@ -13,7 +13,7 @@ final class ParseCancellationTests: XCTestCase {
         XCTAssertTrue(token.isCancelled)
         XCTAssertThrowsError(try token.throwIfCancelled()) { error in
             guard case LocalParserError.cancelled = error else {
-                return XCTFail("ожидали .cancelled, получили \(error)")
+                return XCTFail("expected .cancelled, got \(error)")
             }
         }
     }
@@ -37,7 +37,7 @@ final class ParseCancellationTests: XCTestCase {
     }
 
     func testManyTokensCanBeCreatedCancelledAndReleased() {
-        // Освобождение C-токена в deinit (в том числе отменённого) не должно падать и течь.
+        // Freeing the C token in deinit (a cancelled one too) must not crash or leak.
         for _ in 0..<1000 {
             let token = ParseCancellation()
             token.cancel()

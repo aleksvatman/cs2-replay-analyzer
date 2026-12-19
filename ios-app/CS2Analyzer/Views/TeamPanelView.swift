@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Цвета команд и гранат — те же, что на радаре, чтобы панель и точки читались как одно целое.
+/// Team and grenade colours, the same as on the radar, so that the panel and the dots read as one whole.
 enum ReplayPalette {
     static func color(for team: Team) -> Color { team == .t ? .orange : .blue }
 
@@ -15,18 +15,18 @@ enum ReplayPalette {
     }
 }
 
-/// Панель одной команды (этап N7, референс — трансляция): пять карточек игроков. Подписи стороны
-/// («Террористы»/«Контр-террористы») нет, чтобы не занимать место: сторона видна по цвету карточек
-/// и номеров; для VoiceOver у панели есть невидимая подпись.
-/// `strip` — компактная раскладка в ряд для портретной ориентации, `column` — столбец сбоку от
-/// радара. `opacity` — приглушение команды, не выбранной в фильтре слоёв (информация не пропадает).
+/// Panel of one team (stage N7, the reference is a broadcast): five player cards. There is no side caption
+/// ("Terrorists"/"Counter-Terrorists"), to save space: the side is visible by the colour of the cards
+/// and numbers; for VoiceOver the panel has an invisible label.
+/// `strip` is the compact layout in a row for portrait, `column` is a column at the side of
+/// the radar. `opacity` is the dimming of a team not chosen in the layer filter (no information is lost).
 struct TeamPanelView: View {
     enum Layout { case column, strip }
 
     let panel: TeamPanel
     let layout: Layout
     var opacity: Double = 1
-    /// Выбранные игроки (этап N8) и касание карточки.
+    /// Selected players (stage N8) and a touch on a card.
     var selection = PlayerSelection()
     var onSelect: (Int) -> Void = { _ in }
 
@@ -52,14 +52,14 @@ struct TeamPanelView: View {
     }
 }
 
-/// Карточка игрока фиксированного размера: размер не зависит ни от инвентаря, ни от того, жив игрок —
-/// у каждой из строк своя заранее заданная высота, пустая строка просто остаётся пустой.
+/// Player card of a fixed size: it depends neither on the inventory nor on whether the player is alive;
+/// every row has its own preset height, and an empty row just stays empty.
 ///
-///  1. ник, номер и здоровье (полоса);
-///  2. убийства и смерти за матч, у правого края броня (со шлемом или без);
-///  3. что в руке;
-///  4. инвентарь: главное оружие (или пистолет), гранаты (каждая кружком) и справа набор сапёра или бомба;
-///  5. деньги.
+///  1. name, number and health (bar);
+///  2. kills and deaths of the match, armour at the right edge (with or without a helmet);
+///  3. what is in the hands;
+///  4. inventory: the main weapon (or the pistol), grenades (a circle for each), the defuse kit or the bomb on the right;
+///  5. money.
 private struct PlayerRowView: View {
     let row: TeamPanelRow
     let team: Team
@@ -88,7 +88,7 @@ private struct PlayerRowView: View {
                     .font(.system(size: 10, weight: .medium, design: .monospaced))
                 Spacer(minLength: 4)
                 if row.isAlive, row.armor > 0 {
-                    // Броня у правого края карточки (со шлемом или без).
+                    // Armour at the right edge of the card (with or without a helmet).
                     Label("\(row.armor)", systemImage: row.hasHelmet ? "shield.lefthalf.filled" : "shield")
                         .labelStyle(.titleAndIcon)
                         .font(.system(size: 10))
@@ -105,7 +105,7 @@ private struct PlayerRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 8))
         .overlay(RoundedRectangle(cornerRadius: 8).stroke(color.opacity(0.5), lineWidth: 1))
-        // Мёртвый приглушён; невыбранный при выборе — тем же приглушением, что команда вне фильтра.
+        // A dead player is dimmed; an unselected one, the same way as a team outside the filter.
         .opacity(min(row.isAlive ? 1 : 0.5, selection.opacity(forPlayer: row.playerIndex)))
         .contentShape(RoundedRectangle(cornerRadius: 8))
         .onTapGesture { onSelect(row.playerIndex) }
@@ -134,7 +134,7 @@ private struct PlayerRowView: View {
         .frame(height: Metrics.header)
     }
 
-    /// Что игрок держит в руке сейчас.
+    /// What the player is holding now.
     private var handLine: some View {
         line {
             if let weapon = row.activeWeapon {
@@ -145,7 +145,7 @@ private struct PlayerRowView: View {
                     Text(weapon).font(.caption2).lineLimit(1)
                     Spacer(minLength: 2)
                     if let ammo = row.ammo {
-                        // Обойма / запас напротив названия оружия.
+                        // Magazine / reserve opposite the weapon name.
                         Text("\(ammo.clip)/\(ammo.reserve)")
                             .font(.system(size: 10, weight: .medium, design: .monospaced))
                             .foregroundStyle(ammo.clip == 0 ? .red : .secondary)
@@ -156,7 +156,7 @@ private struct PlayerRowView: View {
         }
     }
 
-    /// Главное оружие (или пистолет, если другого нет), гранаты и набор сапёра.
+    /// The main weapon (or the pistol if there is no other), grenades and the defuse kit.
     private var inventoryLine: some View {
         line {
             if row.isAlive {
@@ -164,7 +164,7 @@ private struct PlayerRowView: View {
                     if let weapon = row.primary ?? row.pistol {
                         Text(weapon).font(.caption2).lineLimit(1)
                     }
-                    // Каждая граната своим кружком (две световые — два кружка, без цифры).
+                    // Every grenade is its own circle (two flashbangs are two circles, no number).
                     ForEach(row.grenades, id: \.kind) { grenade in
                         HStack(spacing: 1) {
                             ForEach(0..<min(grenade.count, 4), id: \.self) { _ in
@@ -173,7 +173,7 @@ private struct PlayerRowView: View {
                         }
                     }
                     Spacer(minLength: 2)
-                    // Набор сапёра и бомба у правого края строки (вместе у одного игрока не бывают).
+                    // The defuse kit and the bomb at the right edge of the row (one player never has both).
                     if row.hasDefuseKit {
                         Image(systemName: "wrench.and.screwdriver").font(.system(size: 10)).fixedSize()
                     }
@@ -189,7 +189,7 @@ private struct PlayerRowView: View {
         }
     }
 
-    /// Деньги сейчас (в том числе 0); у мёртвого тоже, если данные есть.
+    /// Money now (including 0); for a dead player too, if there is data.
     private var moneyLine: some View {
         line {
             if let money = row.money {
@@ -201,7 +201,7 @@ private struct PlayerRowView: View {
         }
     }
 
-    /// Строка заранее заданной высоты: пустая остаётся пустой, размер карточки не меняется.
+    /// A row of a preset height: an empty one stays empty, the card size does not change.
     private func line<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 0) { content() }
             .frame(maxWidth: .infinity, minHeight: Metrics.line, maxHeight: Metrics.line, alignment: .leading)

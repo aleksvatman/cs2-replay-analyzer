@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Сводка одного раунда: исход, `round.summary` и ссылка на повтор (`ReplayView`, этап I4).
+/// Summary of one round: the outcome, the team tables and a link to the replay (`ReplayView`, stage I4).
 struct RoundSummaryView: View {
     let match: MatchModel
     let round: Round

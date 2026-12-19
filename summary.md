@@ -180,19 +180,23 @@
 
 В палитре добавлены прямая, квадрат и круг (контур, стороны равны) и ластик в двух режимах: под пальцем (вырезает только задетое) или объект целиком; настройки ластика (режим, размер) открываются касанием его кнопки, под пальцем виден его кружок. Одно движение ластика это один шаг отмены, движение мимо рисунка шагом не считается. Исправлена ошибка D1: на время рисования пропадала кнопка списка матчей (`presentsWithGesture = false` прячет и её), теперь отключаются только сами жесты. Тесты: 191 юнит-тест (+17) и 10 UI-тестов (+1) на симуляторе, 183 юнит-теста на iPad 7 (ещё 7 пропущены без демки); пять мутантов логики убиты. Движение ластика по 40 длинным линиям: около 10 мс на iPad 7 в debug. Фигуры и ластик владелец проверил на iPad 7 вручную.
 
-### Plan IV, stage U1 (`feature/english-ui`): the interface is in English
+### No. 45 (PR No. 45, merged): plan IV, stage U1: the interface is in English
 
 Plan IV (map and round screens, English, loading state) is in `interface-plan.md`. New entries of this file are written in English; the older ones are translated in stage U5.
 
 Every text the user can see is in English: screens, weapon names, round end reasons, errors, the error log, VoiceOver labels. The project's development region is `en`, so system buttons and size units are English on any device language. Round end code 12 used to be shown as a bare code, now it is "Time ran out". No logic changed. Tests: 194 unit tests (+3 `InterfaceTextTests`) and 11 UI tests (+1: no Cyrillic label on any screen with the device language set to Russian) on the simulator.
 
-### Plan IV, stage U2 (`feature/team-scoreboard`): team tables on the map and round screens
+### No. 46 (PR No. 46, merged): plan IV, stage U2: team tables on the map and round screens
 
 Players are grouped by team in two coloured tables, one line per player: opening duels, rounds with 2+ kills, KAST, clutches won, kills (headshots), assists (flash assists), deaths (traded), ADR; on the round screen damage instead of ADR and a check mark for KAST. On the map screen a team is named by the side it started on, the side swap and players who join later are handled. The tick numbers are gone from both screens; the score and the round list are unchanged. In a narrow window only the main columns stay. Opening duels, clutches and traded deaths are counted in the app (`Domain/Scoreboard.swift`) from the kills, so nothing has to be parsed again; the rules are in `interface-plan.md`, section 2, and may differ slightly from HLTV. Tests: 212 unit tests (+18 `ScoreboardTests`) and 12 UI tests (+1) on the simulator; six logic mutants are killed.
 
-### Plan IV, stage U3 (`feature/loading-state`): loading indicators
+### No. 47 (PR No. 47, merged): plan IV, stage U3: loading indicators
 
 The app used to show an empty screen at launch until two bundled matches were decoded on the main thread. Now `MatchLibrary.load()` does it in the background and the list shows "Loading matches…"; a cached match is also read in the background (`MatchOpener`), with "Loading match…" meanwhile and an error text if it cannot be opened. A late result of the previous selection is dropped. Imports and deletions no longer decode the bundled matches again. Release build on iPad 7, three launches: the first frame appears after 0.32-0.36 s instead of 5.6-6.2 s; the list is ready after 5.7-6.1 s, the same as before. Tests: 219 unit tests (+7) and 12 UI tests on the simulator, 212 unit tests on iPad 7 (7 more are skipped without the demo); five mutants are killed. Opening a cached match with the indicator has not been checked by hand on the iPad.
+
+### Plan IV, stage U4 (`chore/english-code`): comments and tests of the app in English
+
+Comments, test messages and test strings of `ios-app` and the README of the map radars are in English; no Cyrillic is left in the folder except player names inside the bundled matches. A script that drops comments and string literals shows the same code before and after, except for one UI test: its Cyrillic search now also checks itself on a known word. 219 unit tests and 12 UI tests pass on the simulator.
 
 ## Что осталось
 

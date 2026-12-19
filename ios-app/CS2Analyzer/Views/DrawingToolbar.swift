@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Включает и выключает рисование; сам рисунок при этом остаётся на экране.
+/// Turns drawing on and off; the drawing itself stays on the screen.
 struct DrawingToggle: View {
     let board: DrawingBoard
     @Binding var isDrawing: Bool
@@ -18,7 +18,7 @@ struct DrawingToggle: View {
     }
 }
 
-/// Палитра рисования в центре навигационной панели: не закрывает радар и не сдвигает раскладку.
+/// Drawing palette in the middle of the navigation bar: does not cover the radar or shift the layout.
 struct DrawingToolbar: View {
     @Bindable var board: DrawingBoard
     @State private var showStyle = false
@@ -29,7 +29,7 @@ struct DrawingToolbar: View {
             ForEach(DrawingTool.allCases) { tool in
                 Button {
                     board.tool = tool
-                    // Касание ластика сразу показывает его настройки.
+                    // Touching the eraser shows its settings at once.
                     if tool == .eraser { showEraser = true }
                 } label: {
                     Image(systemName: tool.icon)
@@ -83,19 +83,19 @@ struct DrawingToolbar: View {
             .accessibilityIdentifier("drawing-clear")
             .accessibilityLabel("Clear all")
         }
-        // Без системных полей вокруг каждой кнопки: так палитра компактнее и помещается в портрете.
+        // Without the system padding around every button the palette is more compact and fits in portrait.
         .buttonStyle(.plain)
         .foregroundStyle(.tint)
     }
 }
 
 private extension View {
-    /// Размер и область касания кнопки палитры.
+    /// Size and touch area of a palette button.
     func drawingToolbarButton() -> some View {
         frame(width: 38, height: 38).contentShape(Rectangle())
     }
 
-    /// Содержимое всплывающего окна палитры: не наследует цвет и стиль кнопок панели.
+    /// Content of a palette popover: does not inherit the colour and style of the bar buttons.
     func drawingPopover() -> some View {
         padding()
             .frame(width: 300)
@@ -105,7 +105,7 @@ private extension View {
     }
 }
 
-/// Настройки ластика: режим и размер.
+/// Eraser settings: mode and size.
 private struct EraserSettingsView: View {
     @Binding var mode: EraserMode
     @Binding var width: Double
@@ -177,7 +177,7 @@ private struct DrawingStyleView: View {
             }
             WidthSlider(title: "Width", value: $style.width, range: DrawingStyle.widthRange, identifier: "drawing-width")
 
-            // Образец линии текущим стилем.
+            // Line sample in the current style.
             Capsule()
                 .fill(style.color.swiftUIColor.opacity(style.opacity))
                 .frame(height: style.width)

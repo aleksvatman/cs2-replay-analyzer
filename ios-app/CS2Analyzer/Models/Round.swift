@@ -1,65 +1,65 @@
 import Foundation
 
-/// Один раунд. Снимки идут каждые 4 тика; у каждого игрока массивы той же длины, что
-/// `ticks` (кроме weapon/inventory — это списки изменений).
+/// One round. Snapshots are taken every 4 ticks; each player's arrays are as long as
+/// `ticks` (except weapon/inventory, which are lists of changes).
 struct Round: Codable, Equatable {
-    /// С 1, в порядке игры (овертайм продолжает счёт).
+    /// From 1, in order of play (overtime continues the numbering).
     var number: Int
     var startTick: Int
-    /// `nil`, если раунд кончился раньше конца заморозки (например, сдача).
+    /// `nil` if the round ended before the end of the freeze time (a surrender, for example).
     var freezeEndTick: Int?
     var endTick: Int
     var winner: Team?
-    /// Тики снимков: `startTick`, +4, +8, ... до `endTick`.
+    /// Snapshot ticks: `startTick`, +4, +8, ... up to `endTick`.
     var ticks: [Int]
-    /// Сторона каждого игрока в этом раунде, индекс = `Player.index`.
+    /// Side of every player in this round, index = `Player.index`.
     var teams: [Team?]
-    /// Данные игроков, индекс = `Player.index`.
+    /// Player data, index = `Player.index`.
     var tracks: [PlayerTrack]
     var events: RoundEvents
     var bomb: Bomb
-    /// Гранаты, брошенные в этом раунде (по `throwTick`).
+    /// Grenades thrown in this round (by `throwTick`).
     var grenades: [Grenade]
-    /// Сводка каждого игрока за раунд, индекс = `Player.index`.
+    /// Summary of every player for the round, index = `Player.index`.
     var summary: [PlayerRound]
-    /// Код причины конца раунда из игры (1 взрыв, 7 разминирование, 8 убиты все T,
-    /// 9 убиты все CT, 18 сдача CT). Неизвестные коды передаются как есть.
+    /// The game's round end reason (1 explosion, 7 defuse, 8 all T killed,
+    /// 9 all CT killed, 12 time ran out, 18 CT surrender). Unknown codes are passed as they are.
     var reason: Int
-    /// Игровое время демки на каждом снимке, миллисекунды (паузы его останавливают). `nil` у матча,
-    /// разобранного до этапа N7b: таймер тогда не показывается.
+    /// Game time of the demo in every snapshot, milliseconds (pauses stop it). `nil` for a match
+    /// parsed before stage N7b: the timer is not shown then.
     var gameTimes: [Int]?
-    /// Начало основного времени раунда (конец заморозки) на каждом снимке, миллисекунды игрового времени.
+    /// Start of the main round time (end of the freeze time) in every snapshot, milliseconds of game time.
     var roundStarts: [Int]?
-    /// Длительность основного времени раунда, секунды.
+    /// Length of the main round time, seconds.
     var roundTime: Int?
 }
 
-/// Снимки одного игрока в одном раунде. Все массивы индексируются как `Round.ticks`.
+/// Snapshots of one player in one round. All the arrays are indexed like `Round.ticks`.
 struct PlayerTrack: Codable, Equatable {
-    /// Позиция в десятых игровой единицы. У мёртвого сохраняется последняя известная позиция.
+    /// Position in tenths of a game unit. A dead player keeps the last known position.
     var x: [Int] = []
     var y: [Int] = []
     var z: [Int] = []
-    /// Десятые градуса: yaw -1800..1800, pitch -900..900.
+    /// Tenths of a degree: yaw -1800..1800, pitch -900..900.
     var yaw: [Int] = []
     var pitch: [Int] = []
-    /// 0..100, 0 значит мёртв.
+    /// 0..100, 0 means dead.
     var hp: [Int] = []
-    /// Смены активного оружия.
+    /// Changes of the active weapon.
     var weapon: [WeaponChange] = []
-    /// Деньги на каждом снимке.
+    /// Money in every snapshot.
     var money: [Int] = []
-    /// Смены инвентаря.
+    /// Inventory changes.
     var inventory: [InventoryChange] = []
-    /// Потрачено за закупку (`cash_spent_this_round` на последнем снимке до конца заморозки).
+    /// Spent in the buy time (`cash_spent_this_round` in the last snapshot before the freeze time ends).
     var spent: Int = 0
-    /// Патроны активного оружия на каждом снимке: в обойме и запас; `-1`, если неизвестно или игрок
-    /// мёртв. `nil` у матча, разобранного до этапа N7b. У гранаты и ножа значения свои (см. `docs/format.md`).
+    /// Ammo of the active weapon in every snapshot: magazine and reserve; `-1` if unknown or the player
+    /// is dead. `nil` for a match parsed before stage N7b. Grenades and knives have special values (see `docs/format.md`).
     var clip: [Int]?
     var reserve: [Int]?
 }
 
-/// `[индекс снимка, id оружия]`. Id индексирует `MatchModel.weapons`.
+/// `[snapshot index, weapon id]`. The id indexes `MatchModel.weapons`.
 struct WeaponChange: Codable, Equatable {
     var snapshotIndex: Int
     var weaponId: Int
@@ -82,8 +82,8 @@ struct WeaponChange: Codable, Equatable {
     }
 }
 
-/// `[индекс снимка, броня, флаги, [id предметов]]`. Флаги: бит 0 шлем, бит 1 набор сапёра.
-/// Запись на первом снимке и при каждом изменении.
+/// `[snapshot index, armor, flags, [item ids]]`. Flags: bit 0 helmet, bit 1 defuse kit.
+/// There is an entry in the first snapshot and at every change.
 struct InventoryChange: Codable, Equatable {
     var snapshotIndex: Int
     var armor: Int
@@ -117,7 +117,7 @@ struct InventoryChange: Codable, Equatable {
     }
 }
 
-/// Сводка игрока за раунд: считается из `events`.
+/// Player summary for the round: counted from `events`.
 struct PlayerRound: Codable, Equatable {
     var kills: Int = 0
     var deaths: Int = 0
@@ -125,6 +125,6 @@ struct PlayerRound: Codable, Equatable {
     var damage: Int = 0
     var headshots: Int = 0
     var flashAssists: Int = 0
-    /// Kill, Assist, Survived или Traded (союзник убил убийцу не позже 5 с после смерти).
+    /// Kill, Assist, Survived or Traded (a teammate killed the killer within 5 s of the death).
     var kast: Bool = false
 }

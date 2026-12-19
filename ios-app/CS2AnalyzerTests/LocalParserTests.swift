@@ -1,22 +1,22 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Тест через настоящий C-интерфейс `ios-bridge` (этап I8), не напрямую `parser-core` —
-/// поэтому пропускается без `samples/test_demo.dem`, как и тесты `parser-core`/`ios-bridge`
-/// самих по себе (демки не лежат в git).
+/// Test through the real C interface of `ios-bridge` (stage I8), not through `parser-core` directly,
+/// so it is skipped without `samples/test_demo.dem`, like the tests of `parser-core`/`ios-bridge`
+/// themselves (demos are not in git).
 final class LocalParserTests: XCTestCase {
     private func sampleDemoPath() -> String? {
         let path = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // CS2AnalyzerTests
             .deletingLastPathComponent() // ios-app
-            .deletingLastPathComponent() // корень репозитория
+            .deletingLastPathComponent() // repository root
             .appendingPathComponent("samples/test_demo.dem").path
         return FileManager.default.fileExists(atPath: path) ? path : nil
     }
 
     func testParsesTheSampleDemoAndReportsProgress() throws {
         guard let demoPath = sampleDemoPath() else {
-            throw XCTSkip("samples/test_demo.dem отсутствует (не в git)")
+            throw XCTSkip("samples/test_demo.dem is missing (not in git)")
         }
         let outURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("local-parser-test-\(UUID().uuidString).json.gz")
@@ -47,7 +47,7 @@ final class LocalParserTests: XCTestCase {
         }
     }
 
-    // ---- отмена (этап N4) -----------------------------------------------------------------------
+    // ---- cancelling (stage N4) -----------------------------------------------------------------------
 
     private func tempOut(_ name: String) -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("local-parser-\(name)-\(UUID().uuidString).json.gz")
@@ -57,12 +57,12 @@ final class LocalParserTests: XCTestCase {
 
     private func assertCancelled(_ error: Error, file: StaticString = #filePath, line: UInt = #line) {
         guard case LocalParserError.cancelled = error else {
-            return XCTFail("ожидали .cancelled, получили \(error)", file: file, line: line)
+            return XCTFail("expected .cancelled, got \(error)", file: file, line: line)
         }
     }
 
     func testATokenCancelledBeforeTheCallThrowsCancelledAndWritesNothing() throws {
-        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem is missing (not in git)") }
         let out = tempOut("pre")
         let token = ParseCancellation()
         token.cancel()
@@ -77,7 +77,7 @@ final class LocalParserTests: XCTestCase {
     }
 
     func testCancellingMidParseStopsInsideThePassAndWritesNothing() throws {
-        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem is missing (not in git)") }
         let out = tempOut("mid")
         let token = ParseCancellation()
         var stages: [ParseStage] = []
@@ -89,12 +89,12 @@ final class LocalParserTests: XCTestCase {
             }
         ) { assertCancelled($0) }
 
-        XCTAssertEqual(stages, [.events, .players], "разбор должен остановиться внутри прохода игроков")
+        XCTAssertEqual(stages, [.events, .players], "the parsing must stop inside the players pass")
         XCTAssertFalse(FileManager.default.fileExists(atPath: out.path))
     }
 
     func testAnUncancelledTokenParsesLikeNoToken() throws {
-        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem is missing (not in git)") }
         let plain = tempOut("plain")
         let withToken = tempOut("token")
 
@@ -105,7 +105,7 @@ final class LocalParserTests: XCTestCase {
     }
 
     func testAFreshTokenWorksAfterACancelledParse() throws {
-        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem отсутствует (не в git)") }
+        guard let demoPath = sampleDemoPath() else { throw XCTSkip("samples/test_demo.dem is missing (not in git)") }
         let cancelledToken = ParseCancellation()
         cancelledToken.cancel()
         XCTAssertThrowsError(
@@ -120,10 +120,10 @@ final class LocalParserTests: XCTestCase {
     }
 
     func testBadInputStaysAParseFailureEvenWithACancelledToken() {
-        // Контракт моста (как в `parser-core`): сигнатура демки проверяется раньше токена, поэтому
-        // мусорный файл — ошибка разбора и без отмены, и с ней, а не «отмена».
+        // The bridge contract (as in `parser-core`): the demo signature is checked before the token, so
+        // a junk file is a parsing error both with and without cancelling, not a cancellation.
         let junk = FileManager.default.temporaryDirectory.appendingPathComponent("junk-\(UUID().uuidString).dem")
-        try? Data("не демка".utf8).write(to: junk)
+        try? Data("not a demo".utf8).write(to: junk)
         addTeardownBlock { try? FileManager.default.removeItem(at: junk) }
         let cancelled = ParseCancellation()
         cancelled.cancel()
@@ -133,7 +133,7 @@ final class LocalParserTests: XCTestCase {
                 try LocalParser.parse(demoPath: junk.path, outPath: tempOut(name).path, cancellation: token) { _ in }
             ) { error in
                 guard case LocalParserError.parseFailed = error else {
-                    return XCTFail("ожидали .parseFailed (\(name)), получили \(error)")
+                    return XCTFail("expected .parseFailed (\(name)), got \(error)")
                 }
             }
         }

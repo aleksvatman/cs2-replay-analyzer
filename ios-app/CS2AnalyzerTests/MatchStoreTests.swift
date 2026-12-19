@@ -98,10 +98,10 @@ final class MatchStoreTests: XCTestCase {
     }
 }
 
-/// Утилита, общая для тестов `MatchStore`/`MatchLibrary`: берёт тот же подложенный матч,
-/// что видит сама `MatchLibrary`, уже сжатый (`.json.gz`), как результат настоящего разбора.
-/// `Bundle.main`, не `Bundle(for:)` — тест hosted (`TEST_HOST`), `Resources/SampleMatches`
-/// лежит в бандле приложения, а не в бандле самого теста (см. `MatchLibraryTests`).
+/// Helper shared by the `MatchStore`/`MatchLibrary` tests: takes the same bundled match
+/// that `MatchLibrary` sees, already compressed (`.json.gz`), as the result of a real parsing.
+/// `Bundle.main`, not `Bundle(for:)`: the test is hosted (`TEST_HOST`), `Resources/SampleMatches`
+/// is in the app bundle and not in the bundle of the test itself (see `MatchLibraryTests`).
 enum MatchModelTestsHelpers {
     static func sampleMirageGzipped() throws -> Data {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "sample_mirage", withExtension: "json.gz"))

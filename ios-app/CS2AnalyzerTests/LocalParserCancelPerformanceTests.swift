@@ -1,16 +1,16 @@
 import XCTest
 @testable import CS2Analyzer
 
-/// Замер отмены разбора на устройстве (этап N4): сколько проходит от `cancel()` до возврата
-/// `LocalParser.parse` и сколько памяти освобождается. Как `LocalParserPerformanceTests` (I10),
-/// печатает числа в лог (в `docs/measurements.md` они не пишутся без разрешения владельца) и
-/// пропускается без демки (ищет в `samples/` репозитория, затем в `Documents` приложения).
+/// Measures cancelling on a device (stage N4): how long it takes from `cancel()` to the return of
+/// `LocalParser.parse` and how much memory is freed. Like `LocalParserPerformanceTests` (I10), it
+/// prints the numbers to the log (they do not go to `docs/measurements.md` without the owner's permission) and
+/// is skipped without a demo (looks in `samples/` of the repository, then in the app's `Documents`).
 final class LocalParserCancelPerformanceTests: XCTestCase {
     private func demoPath(fileName: String, repoRelative: String) -> String? {
         let hostPath = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent() // CS2AnalyzerTests
             .deletingLastPathComponent() // ios-app
-            .deletingLastPathComponent() // корень репозитория
+            .deletingLastPathComponent() // repository root
             .appendingPathComponent(repoRelative).path
         if FileManager.default.fileExists(atPath: hostPath) { return hostPath }
         let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
@@ -20,9 +20,9 @@ final class LocalParserCancelPerformanceTests: XCTestCase {
 
     func testCancelLatencyOnTheShortDemo() throws {
         guard let path = demoPath(fileName: "test_demo.dem", repoRelative: "samples/test_demo.dem") else {
-            throw XCTSkip("test_demo.dem не найдена ни в samples/, ни в Documents приложения")
+            throw XCTSkip("test_demo.dem is neither in samples/ nor in the app's Documents")
         }
-        try measureCancel(demoPath: path, label: "короткая демка (58 МБ)", delayAfterPlayersStart: 0.3)
+        try measureCancel(demoPath: path, label: "short demo (58 MB)", delayAfterPlayersStart: 0.3)
     }
 
     func testCancelLatencyOnTheFullMatch() throws {
@@ -30,9 +30,9 @@ final class LocalParserCancelPerformanceTests: XCTestCase {
             fileName: "natus-vincere-vs-falcons-m1-ancient.dem",
             repoRelative: "samples/natus-vincere-vs-falcons-m1-ancient.dem"
         ) else {
-            throw XCTSkip("полный матч не найден ни в samples/, ни в Documents приложения")
+            throw XCTSkip("the full match is neither in samples/ nor in the app's Documents")
         }
-        try measureCancel(demoPath: path, label: "полный матч (410 МБ)", delayAfterPlayersStart: 3)
+        try measureCancel(demoPath: path, label: "full match (410 MB)", delayAfterPlayersStart: 3)
     }
 
     private final class Timings: @unchecked Sendable {
@@ -47,8 +47,8 @@ final class LocalParserCancelPerformanceTests: XCTestCase {
         }
     }
 
-    /// Запускает разбор в фоне, через `delayAfterPlayersStart` секунд после начала прохода игроков
-    /// отменяет и измеряет, как быстро `parse` вернулся и сколько памяти осталось занято.
+    /// Starts the parsing in the background, cancels it `delayAfterPlayersStart` seconds after the start of the
+    /// players pass and measures how soon `parse` returned and how much memory stayed in use.
     private func measureCancel(demoPath: String, label: String, delayAfterPlayersStart: TimeInterval) throws {
         let outURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("n4-cancel-\(UUID().uuidString).json.gz")
@@ -82,26 +82,26 @@ final class LocalParserCancelPerformanceTests: XCTestCase {
 
         let result = timings.snapshot
         guard case LocalParserError.cancelled? = result.error else {
-            return XCTFail("ожидали .cancelled, получили \(String(describing: result.error)); цель отмены не достигнута " +
-                           "(разбор мог закончиться раньше задержки \(delayAfterPlayersStart) с)")
+            return XCTFail("expected .cancelled, got \(String(describing: result.error)); the cancellation goal is not reached " +
+                           "(the parsing may have ended before the delay of \(delayAfterPlayersStart) s)")
         }
         let latency = result.returnedAt - result.cancelledAt
-        // Дать системе вернуть страницы и снять остаточную память после возврата.
+        // Let the system take the pages back, then read the memory left after the return.
         Thread.sleep(forTimeInterval: 1)
         let afterBytes = residentMemoryBytes()
 
-        let line = "[N4] отмена, \(label): " +
-            "задержка от cancel() до возврата \(String(format: "%.3f", latency)) с, " +
-            "пиковый resident \(String(format: "%.0f", Double(peakBytes) / 1_048_576)) МБ, " +
-            "прирост до отмены \(String(format: "%.0f", Double(peakBytes &- baselineBytes) / 1_048_576)) МБ, " +
-            "resident через 1 с после отмены \(String(format: "%.0f", Double(afterBytes) / 1_048_576)) МБ " +
-            "(база \(String(format: "%.0f", Double(baselineBytes) / 1_048_576)) МБ)"
+        let line = "[N4] cancelling, \(label): " +
+            "from cancel() to the return \(String(format: "%.3f", latency)) s, " +
+            "peak resident \(String(format: "%.0f", Double(peakBytes) / 1_048_576)) MB, " +
+            "growth before cancelling \(String(format: "%.0f", Double(peakBytes &- baselineBytes) / 1_048_576)) MB, " +
+            "resident 1 s after cancelling \(String(format: "%.0f", Double(afterBytes) / 1_048_576)) MB " +
+            "(baseline \(String(format: "%.0f", Double(baselineBytes) / 1_048_576)) MB)"
         print(line)
-        // Название активности попадает в xcresult (xcodebuild stdout теста не показывает):
-        // `xcrun xcresulttool get test-results activities --path <bundle> --test-id <тест>`.
+        // The activity name gets into the xcresult (xcodebuild does not show the test's stdout):
+        // `xcrun xcresulttool get test-results activities --path <bundle> --test-id <test>`.
         XCTContext.runActivity(named: line) { _ in }
 
-        XCTAssertFalse(FileManager.default.fileExists(atPath: outURL.path), "отменённый разбор не оставляет файл")
-        XCTAssertLessThan(latency, 2.0, "отмена должна срабатывать в пределах кадра демки, а не конца прохода")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outURL.path), "a cancelled parsing leaves no file")
+        XCTAssertLessThan(latency, 2.0, "cancelling must work within a demo frame, not at the end of the pass")
     }
 }

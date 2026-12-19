@@ -1,29 +1,29 @@
 import Foundation
 
-/// Показание внутриигрового таймера на тик повтора.
+/// Reading of the in-game timer at a replay tick.
 struct ClockReading: Equatable {
     enum Phase: Equatable {
-        /// Заморозка: отсчёт до начала основного времени.
+        /// Freeze time: countdown to the start of the main time.
         case freeze
-        /// Основное время раунда.
+        /// Main round time.
         case live
-        /// Бомба установлена: таймер бомбы заменяет таймер раунда.
+        /// The bomb is planted: the bomb timer replaces the round timer.
         case bomb
     }
 
     let phase: Phase
-    /// Секунды на экране (округлены вверх, как в игре), не меньше нуля.
+    /// Seconds on the screen (rounded up, like in the game), not below zero.
     let seconds: Int
 
-    /// «М:СС».
+    /// "M:SS".
     var text: String { String(format: "%d:%02d", seconds / 60, seconds % 60) }
 }
 
-/// Внутриигровой таймер раунда. Значения берутся из данных демки (`gameTimes`, `roundStarts`,
-/// `roundTime`, `bomb.blowTime`, формат — `docs/format.md`), а не восстанавливаются по признакам.
+/// In-game round timer. The values come from the demo data (`gameTimes`, `roundStarts`,
+/// `roundTime`, `bomb.blowTime`, the format is in `docs/format.md`), they are not inferred.
 enum GameClock {
-    /// `nil`, если данных нет (матч разобран до N7b), не хватает поля для текущей фазы или таймер
-    /// не показывается: бомба разминирована.
+    /// `nil` if there is no data (the match was parsed before N7b), a field of the current phase is missing
+    /// or the timer is not shown: the bomb is defused.
     static func reading(round: Round, tick: Int) -> ClockReading? {
         guard let gameTimes = round.gameTimes, let roundStarts = round.roundStarts, !round.ticks.isEmpty else { return nil }
         let i = RoundSnapshot.index(atTick: tick, in: round)
@@ -31,7 +31,7 @@ enum GameClock {
         let now = gameTimes[i]
 
         if let plant = round.bomb.plantTick, round.ticks[i] >= plant, let blow = round.bomb.blowTime {
-            // После разминирования таймер бомбы не идёт; в игре его уже нет на экране.
+            // The bomb timer does not run after the defuse; in the game it is no longer on the screen.
             if round.bomb.endType == .defused, let end = round.bomb.endTick, tick >= end { return nil }
             return ClockReading(phase: .bomb, seconds: secondsUp(blow - now))
         }
@@ -42,6 +42,6 @@ enum GameClock {
         return ClockReading(phase: .live, seconds: secondsUp(roundTime * 1000 - (now - roundStarts[i])))
     }
 
-    /// Миллисекунды -> секунды вверх, не меньше нуля.
+    /// Milliseconds -> seconds rounded up, not below zero.
     private static func secondsUp(_ ms: Int) -> Int { max(0, (ms + 999) / 1000) }
 }

@@ -2,8 +2,8 @@ import XCTest
 @testable import CS2Analyzer
 
 final class RadarProjectionTests: XCTestCase {
-    /// `px = (x - posX) / scale`, `py = (posY - y) / scale`; на единичной калибровке
-    /// (posX=0, posY=0, scale=1) проекция — это просто перевод из десятых в целые.
+    /// `px = (x - posX) / scale`, `py = (posY - y) / scale`; with a unit calibration
+    /// (posX=0, posY=0, scale=1) the projection just turns tenths into whole numbers.
     func testIdentityCalibration() {
         let calibration = RadarCalibration(
             map: "test", image: "test.png", posX: 0, posY: 0, scale: 1, imageSize: 1024
@@ -21,14 +21,14 @@ final class RadarProjectionTests: XCTestCase {
         )
         let projection = RadarProjection(calibration: calibration)
 
-        // x=1000, y=2000 (десятые) -> игровые 100, 200.
+        // x=1000, y=2000 (tenths) -> 100, 200 in game units.
         let point = projection.point(x: 1000, y: 2000)
         XCTAssertEqual(point.x, (100 - (-3230)) / 5, accuracy: 0.001)
         XCTAssertEqual(point.y, (1713 - 200) / 5, accuracy: 0.001)
     }
 
-    /// Точка на самой калибровке (posX, posY в игровых единицах, значит *10 в десятых)
-    /// проецируется в угол (0, 0) — верхний левый угол картинки радара.
+    /// A point at the calibration origin (posX, posY in game units, so *10 in tenths)
+    /// is projected to (0, 0), the top left corner of the radar image.
     func testCalibrationOriginMapsToZero() {
         let calibration = RadarCalibration(
             map: "test", image: "test.png", posX: -3230, posY: 1713, scale: 5, imageSize: 1024
@@ -41,8 +41,8 @@ final class RadarProjectionTests: XCTestCase {
     }
 }
 
-/// Калибровки реальных карт (этап I3): значения из `resource/overviews/<карта>.txt`,
-/// см. `Resources/Maps/README.md`. Тест на самих картинках не завязан — их в репозитории нет.
+/// Calibrations of the real maps (stage I3): the values from `resource/overviews/<map>.txt`,
+/// see `Resources/Maps/README.md`. The test does not need the images: they are not in the repository.
 final class RadarCalibrationStoreTests: XCTestCase {
     func testLoadsBundledMirageCalibration() throws {
         let calibration = try XCTUnwrap(RadarCalibrationStore.calibration(for: "de_mirage"))

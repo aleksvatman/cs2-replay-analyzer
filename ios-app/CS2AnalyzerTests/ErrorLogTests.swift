@@ -10,28 +10,28 @@ final class ErrorLogTests: XCTestCase {
 
     func testAppendAndLoadRoundTrips() {
         let log = makeLog()
-        log.append("тест ошибки")
+        log.append("test error")
 
         let entries = log.load()
         XCTAssertEqual(entries.count, 1)
-        XCTAssertEqual(entries.first?.message, "тест ошибки")
+        XCTAssertEqual(entries.first?.message, "test error")
     }
 
     func testCapsAtFiftyEntriesDroppingOldest() {
         let log = makeLog()
         for i in 0..<55 {
-            log.append("ошибка \(i)")
+            log.append("error \(i)")
         }
 
         let entries = log.load()
         XCTAssertEqual(entries.count, 50)
-        XCTAssertEqual(entries.first?.message, "ошибка 5")
-        XCTAssertEqual(entries.last?.message, "ошибка 54")
+        XCTAssertEqual(entries.first?.message, "error 5")
+        XCTAssertEqual(entries.last?.message, "error 54")
     }
 
     func testClearRemovesAllEntries() {
         let log = makeLog()
-        log.append("что-то пошло не так")
+        log.append("something went wrong")
         log.clear()
 
         XCTAssertTrue(log.load().isEmpty)
@@ -39,19 +39,19 @@ final class ErrorLogTests: XCTestCase {
 
     func testFormattedForCopyingHasNewestFirst() {
         let log = makeLog()
-        log.append("первая")
-        log.append("вторая")
+        log.append("first")
+        log.append("second")
 
         let text = log.formattedForCopying()
-        let firstLineRange = text.range(of: "первая")
-        let secondLineRange = text.range(of: "вторая")
+        let firstLineRange = text.range(of: "first")
+        let secondLineRange = text.range(of: "second")
         XCTAssertNotNil(firstLineRange)
         XCTAssertNotNil(secondLineRange)
         XCTAssertLessThan(secondLineRange!.lowerBound, firstLineRange!.lowerBound)
     }
 
     func testRedactsFilesystemPaths() {
-        let message = "не удалось открыть /Users/someone/Documents/match.dem: нет доступа"
+        let message = "could not open /Users/someone/Documents/match.dem: no access"
         let redacted = ErrorLog.redactingPaths(message)
 
         XCTAssertFalse(redacted.contains("/Users/someone"))
@@ -59,7 +59,7 @@ final class ErrorLogTests: XCTestCase {
     }
 
     func testLeavesOrdinaryTextUntouched() {
-        let message = "демка повреждена: неверная сигнатура"
+        let message = "the demo is corrupted: wrong signature"
         XCTAssertEqual(ErrorLog.redactingPaths(message), message)
     }
 }

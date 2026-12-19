@@ -1,8 +1,8 @@
 import Foundation
 
-/// JSON-контракт, `docs/format.md` (schemaVersion 1). Структуры один в один как
-/// `parser-core/src/models.rs`; ключи JSON уже `camelCase`, поэтому своих `CodingKeys`
-/// почти нигде не нужно.
+/// JSON contract, `docs/format.md` (schemaVersion 1). The structures match
+/// `parser-core/src/models.rs` one to one; JSON keys are already `camelCase`, so custom `CodingKeys`
+/// are hardly needed anywhere.
 enum MatchModelError: Error, LocalizedError {
     case unsupportedSchemaVersion(Int)
 
@@ -14,8 +14,8 @@ enum MatchModelError: Error, LocalizedError {
     }
 }
 
-/// Поддерживаемая версия формата (`docs/format.md`). Несовместимое изменение формата
-/// повышает `schemaVersion` в `parser-core`.
+/// Supported format version (`docs/format.md`). An incompatible format change
+/// raises `schemaVersion` in `parser-core`.
 let supportedSchemaVersion = 1
 
 struct MatchModel: Codable, Equatable {
@@ -23,15 +23,15 @@ struct MatchModel: Codable, Equatable {
     var map: String
     var tickRate: Int
     var players: [Player]
-    /// Индекс оружия/предмета -> название. В данных только индексы (порядок первого появления).
+    /// Weapon or item index -> name. The data holds only indices (in order of first appearance).
     var weapons: [String]
     var rounds: [Round]
     var stats: Stats
 }
 
 extension MatchModel {
-    /// Декодирует JSON и проверяет `schemaVersion`; остальной код приложения
-    /// от неподдерживаемой версии не защищён.
+    /// Decodes the JSON and checks `schemaVersion`; the rest of the app
+    /// is not protected from an unsupported version.
     static func decode(from data: Data, using decoder: JSONDecoder = JSONDecoder()) throws -> MatchModel {
         let match = try decoder.decode(MatchModel.self, from: data)
         guard match.schemaVersion == supportedSchemaVersion else {
@@ -47,11 +47,11 @@ enum Team: String, Codable, Equatable {
 }
 
 struct Player: Codable, Equatable {
-    /// Индекс, на который ссылаются остальные части файла (killer, thrower, ...).
+    /// The index other parts of the file refer to (killer, thrower, ...).
     var index: Int
     var steamId: UInt64
     var name: String
-    /// Сторона в конце матча; команды меняются на полувремени, сторона в конкретном
-    /// раунде хранится в `Round.teams`.
+    /// Side at the end of the match; teams swap at half-time, the side in a particular
+    /// round is in `Round.teams`.
     var finalTeam: Team?
 }

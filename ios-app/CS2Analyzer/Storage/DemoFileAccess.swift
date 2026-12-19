@@ -11,15 +11,15 @@ enum DemoAccessError: Error, LocalizedError {
     }
 }
 
-/// Открывает `.dem`, выбранный через `fileImporter` (`ipad-doc.md` разд. 10): начинает
-/// security-scoped доступ и координирует чтение через `NSFileCoordinator`, который сам
-/// дождётся скачивания, если файл лежит в iCloud Drive. `body` вызывается синхронно на
-/// текущем потоке — вызов должен уже идти в фоне, эта функция сама туда не переключается.
+/// Opens a `.dem` chosen with `fileImporter` (`ipad-doc.md` sec. 10): starts
+/// security-scoped access and coordinates the reading with `NSFileCoordinator`, which itself
+/// waits for the download if the file is in iCloud Drive. `body` is called synchronously on
+/// the current thread: the call must already be in the background, this function does not switch to it.
 func withDemoFileAccess<T>(_ url: URL, _ body: (URL) throws -> T) throws -> T {
-    // `false` не значит «нет доступа»: для файла вне выбора пользователя (например, в контейнере
-    // самого приложения) security-scoped доступ не нужен и вызов возвращает `false`, а читать
-    // файл можно. Настоящий отказ придёт ошибкой координатора или чтения. Останавливать доступ
-    // нужно только если он был начат.
+    // `false` does not mean "no access": a file not chosen by the user (for example, in the container
+    // of the app itself) needs no security-scoped access, the call returns `false`, and the file
+    // can be read. A real denial comes as an error of the coordinator or of the reading. The access
+    // has to be stopped only if it was started.
     let startedScopedAccess = url.startAccessingSecurityScopedResource()
     defer { if startedScopedAccess { url.stopAccessingSecurityScopedResource() } }
 
@@ -35,10 +35,10 @@ func withDemoFileAccess<T>(_ url: URL, _ body: (URL) throws -> T) throws -> T {
 }
 
 enum DemoHasher {
-    /// SHA-256 демки, потоково — демки бывают под 400 МБ, в память целиком не читаем
-    /// (тот же повод, по которому `parser-core` читает их через mmap, а не `read_to_end`).
-    /// Между чанками проверяет `cancellation` (этап N4): на демке под 400 МБ хеширование само
-    /// занимает заметное время, и отмена не должна ждать его конца.
+    /// SHA-256 of a demo, streamed: demos can be close to 400 MB and are not read into memory whole
+    /// (the same reason why `parser-core` reads them with mmap and not `read_to_end`).
+    /// Between the chunks it checks `cancellation` (stage N4): hashing a demo of almost 400 MB
+    /// takes noticeable time by itself, and cancelling must not wait for its end.
     static func sha256Hex(ofFileAt url: URL, cancellation: ParseCancellation? = nil) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }

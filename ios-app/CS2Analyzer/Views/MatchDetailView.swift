@@ -31,8 +31,8 @@ struct MatchDetailView: View {
                 }
             }
         }
-        // Своя `NavigationStack` в detail-колонке: список раундов открывается без
-        // замены содержимого sidebar (`NavigationSplitView`, этап I0).
+        // Its own `NavigationStack` in the detail column: the round list opens without
+        // replacing the sidebar content (`NavigationSplitView`, stage I0).
         .id(match.map)
     }
 }
