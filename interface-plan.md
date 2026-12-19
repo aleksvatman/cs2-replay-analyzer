@@ -12,7 +12,7 @@ Written 2026-12-19 after plan III (`drawing-plan.md`) was closed. Out of scope: 
 
 ## 2. Scoreboard
 
-One row per player, two tables in team colours. Map screen: `Op. duels`, `2+ kills`, `KAST`, `1vsX`, `K (hs)`, `A (f)`, `D (t)`, `ADR`. Round screen: the same without `2+ kills`, KAST is a check mark, `DMG` instead of `ADR`. When the columns do not fit (Split View), only K, A, D, ADR/DMG and KAST stay. Players are sorted by kills, then by damage.
+One row per player, two tables in team colours. Map screen: `Op. duels`, `2+ kills`, `KAST`, `1vsX`, `K (hs)`, `A (f)`, `D (t)`, `ADR`. Round screen: the same without `2+ kills`, KAST is a check mark, `DMG` instead of `ADR`. When the columns do not fit (Split View), only KAST, K, A, D and ADR/DMG stay; in the narrowest window the numbers in brackets go too. Players are sorted by kills, then by damage.
 
 K, A, D, headshots, flash assists, KAST, ADR and damage come from `stats.perPlayer` and `round.summary`. The rest is counted in the app from `events.kills`, so it works for matches that are already cached:
 
@@ -28,7 +28,7 @@ A player's team on the map screen is the side in the first round. Someone who jo
 One stage is one branch and one PR; push, PR and merge only after the owner's "yes". Test rules: `next-plan.md`, section 7.
 
 - **U1. English interface** (`feature/english-ui`). Done.
-- **U2. Team scoreboard** (`feature/team-scoreboard`).
+- **U2. Team scoreboard** (`feature/team-scoreboard`). Done.
 - **U3. Loading state** (`feature/loading-state`).
 - **U4. Comments and tests of `ios-app` in English** (`chore/english-code`).
 - **U5. Documents in English** (`docs/english`).

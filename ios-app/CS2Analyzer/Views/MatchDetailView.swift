@@ -10,13 +10,10 @@ struct MatchDetailView: View {
                     LabeledContent("Map", value: match.map)
                     LabeledContent("Score", value: "\(match.score.t) : \(match.score.ct)")
                     LabeledContent("Rounds", value: "\(match.rounds.count)")
-                    LabeledContent("Ticks per second", value: "\(match.tickRate)")
                 }
 
-                Section("Players") {
-                    ForEach(match.stats.perPlayer.sorted(by: playerStatsOrder), id: \.player) { stats in
-                        PlayerStatsRow(name: match.playerName(stats.player) ?? "#\(stats.player)", stats: stats)
-                    }
+                ForEach(Scoreboard.match(match)) { table in
+                    Section { ScoreboardView(table: table) }
                 }
 
                 Section("Rounds") {
@@ -37,33 +34,6 @@ struct MatchDetailView: View {
         // Своя `NavigationStack` в detail-колонке: список раундов открывается без
         // замены содержимого sidebar (`NavigationSplitView`, этап I0).
         .id(match.map)
-    }
-
-    private func playerStatsOrder(_ lhs: PlayerStats, _ rhs: PlayerStats) -> Bool {
-        if lhs.kills != rhs.kills { return lhs.kills > rhs.kills }
-        return lhs.damage > rhs.damage
-    }
-}
-
-private struct PlayerStatsRow: View {
-    let name: String
-    let stats: PlayerStats
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(name)
-                .font(.headline)
-            Text(
-                "\(stats.kills)/\(stats.deaths)/\(stats.assists)"
-                + " · ADR \(String(format: "%.1f", stats.adr))"
-                + " · HS \(String(format: "%.0f", stats.hsPercent))%"
-                + " · KAST \(String(format: "%.0f", stats.kastPercent))%"
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 2)
-        .accessibilityElement(children: .combine)
     }
 }
 

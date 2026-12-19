@@ -186,6 +186,10 @@ Plan IV (map and round screens, English, loading state) is in `interface-plan.md
 
 Every text the user can see is in English: screens, weapon names, round end reasons, errors, the error log, VoiceOver labels. The project's development region is `en`, so system buttons and size units are English on any device language. Round end code 12 used to be shown as a bare code, now it is "Time ran out". No logic changed. Tests: 194 unit tests (+3 `InterfaceTextTests`) and 11 UI tests (+1: no Cyrillic label on any screen with the device language set to Russian) on the simulator.
 
+### Plan IV, stage U2 (`feature/team-scoreboard`): team tables on the map and round screens
+
+Players are grouped by team in two coloured tables, one line per player: opening duels, rounds with 2+ kills, KAST, clutches won, kills (headshots), assists (flash assists), deaths (traded), ADR; on the round screen damage instead of ADR and a check mark for KAST. On the map screen a team is named by the side it started on, the side swap and players who join later are handled. The tick numbers are gone from both screens; the score and the round list are unchanged. In a narrow window only the main columns stay. Opening duels, clutches and traded deaths are counted in the app (`Domain/Scoreboard.swift`) from the kills, so nothing has to be parsed again; the rules are in `interface-plan.md`, section 2, and may differ slightly from HLTV. Tests: 212 unit tests (+18 `ScoreboardTests`) and 12 UI tests (+1) on the simulator; six logic mutants are killed.
+
 ## Что осталось
 
 - Дальше по плану II (`next-plan.md`): отмена разбора, чистка, слои/фокус/статистика повтора; отложено N10 (таймлайн) и N11 (ещё карты).
