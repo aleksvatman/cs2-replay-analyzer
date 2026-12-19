@@ -68,6 +68,159 @@ final class ReplayUITests: XCTestCase {
         XCTAssertFalse(cards.element(boundBy: 1).isSelected)
     }
 
+    /// Рисование (план III): повтор не останавливается, карточки в режиме рисования не выбираются,
+    /// рисунок остаётся после закрытия инструмента и исчезает при уходе с экрана раунда.
+    func testDrawingOverTheReplay() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let play = app.buttons["replay-play-pause"]
+        let toggle = app.buttons["replay-draw-toggle"]
+        let undo = app.buttons["drawing-undo"]
+        XCTAssertFalse(undo.exists, "палитра скрыта, пока инструмент закрыт")
+
+        play.tap()
+        toggle.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 2))
+        XCTAssertFalse(undo.isEnabled)
+        XCTAssertEqual(play.label, "Пауза", "открытие инструмента не ставит на паузу")
+
+        // Штрих по радару и штрих, начатый на карточке.
+        func drag(_ from: CGVector, _ to: CGVector) {
+            app.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+        }
+        drag(CGVector(dx: 0.4, dy: 0.4), CGVector(dx: 0.6, dy: 0.5))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+        let card = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'")).firstMatch
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertEqual(toggle.value as? String, "Элементов: 2", "касание карточки рисует точку")
+        XCTAssertFalse(app.buttons["replay-clear-selection"].exists, "и не выбирает игрока")
+        attach(app, name: "drawing-two-strokes")
+
+        // Управление повтором работает при открытом инструменте и не оставляет следов.
+        play.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertEqual(play.label, "Воспроизвести")
+        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+
+        app.buttons["drawing-clear"].tap()
+        XCTAssertEqual(toggle.value as? String, "Элементов: 0")
+        undo.tap()
+        XCTAssertEqual(toggle.value as? String, "Элементов: 2", "очистка отменяется")
+        undo.tap()
+        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+
+        app.buttons["drawing-style"].tap()
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForExistence(timeout: 2))
+        app.buttons["drawing-color-green"].tap()
+        app.sliders["drawing-opacity"].adjust(toNormalizedSliderPosition: 0.4)
+        app.sliders["drawing-width"].adjust(toNormalizedSliderPosition: 0.9)
+        attach(app, name: "drawing-style")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).tap()
+        XCTAssertTrue(app.buttons["drawing-color-green"].waitForNonExistence(timeout: 2))
+        drag(CGVector(dx: 0.6, dy: 0.35), CGVector(dx: 0.4, dy: 0.55))
+        attach(app, name: "drawing-styled-stroke")
+        let drawn = toggle.value as? String
+        XCTAssertEqual(drawn, "Элементов: 2")
+
+        toggle.tap()
+        XCTAssertFalse(undo.waitForExistence(timeout: 1))
+        XCTAssertEqual(toggle.value as? String, drawn, "рисунок остаётся после закрытия инструмента")
+        card.tap()
+        XCTAssertTrue(app.buttons["replay-clear-selection"].waitForExistence(timeout: 2), "карточки снова выбираются")
+        XCTAssertEqual(toggle.value as? String, drawn)
+        attach(app, name: "drawing-closed")
+
+        app.navigationBars.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Раунд")).firstMatch.tap()
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        XCTAssertEqual(toggle.value as? String, "Элементов: 0", "после ухода с экрана рисунка нет")
+    }
+
+    /// Штрих от левой границы карточек не должен уводить с экрана раунда или открывать список
+    /// матчей (системные жесты от края экрана начинаются левее, в поле отступа).
+    func testDrawingFromTheLeftEdgeOfTheCardsStaysOnTheReplay() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let toggle = app.buttons["replay-draw-toggle"]
+        toggle.tap()
+        let card = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'player-row-'")).firstMatch
+        let edge = card.coordinate(withNormalizedOffset: .zero)
+        edge.withOffset(CGVector(dx: 1, dy: 40))
+            .press(forDuration: 0.02, thenDragTo: edge.withOffset(CGVector(dx: 500, dy: 40)), withVelocity: .fast, thenHoldForDuration: 0)
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        XCTAssertTrue(app.buttons["replay-play-pause"].exists)
+        XCTAssertFalse(matchListIsVisible(app))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 1")
+    }
+
+    /// Штрих от самого края экрана: пока открыто рисование, жесты «назад» и выезда списка отключены;
+    /// после закрытия инструмента «назад» от края снова работает.
+    func testEdgeSwipeIsBlockedOnlyWhileDrawing() throws {
+        let app = XCUIApplication()
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let toggle = app.buttons["replay-draw-toggle"]
+        let play = app.buttons["replay-play-pause"]
+        func swipeFromEdge(_ x: Double) {
+            app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5))
+                .press(forDuration: 0.02, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5)), withVelocity: .fast, thenHoldForDuration: 0)
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+        }
+
+        toggle.tap()
+        for x in [0.0, 0.005, 0.01] {
+            swipeFromEdge(x)
+            XCTAssertTrue(play.exists, "штрих от x=\(x) увёл с экрана раунда")
+            XCTAssertFalse(matchListIsVisible(app), "штрих от x=\(x) открыл список матчей")
+        }
+
+        toggle.tap()
+        swipeFromEdge(0)
+        XCTAssertTrue(play.waitForNonExistence(timeout: 3), "после рисования жест «назад» снова работает")
+    }
+
+    /// Рисунок на карте переживает поворот; снимки для проверки глазами (место на карте, легенда).
+    func testDrawingSurvivesRotationAndTheLegend() throws {
+        let app = XCUIApplication()
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        tapRow(app, startingWith: "de_mirage")
+        tapRow(app, startingWith: "Раунд 1,", scrollableDetailPane: true)
+        tapRow(app, startingWith: "Повтор")
+        waitForRadarScreen(app)
+        let toggle = app.buttons["replay-draw-toggle"]
+        toggle.tap()
+        func drag(_ from: CGVector, _ to: CGVector) {
+            app.coordinate(withNormalizedOffset: from)
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: to))
+        }
+        drag(CGVector(dx: 0.4, dy: 0.4), CGVector(dx: 0.6, dy: 0.5))
+        drag(CGVector(dx: 0.3, dy: 0.1), CGVector(dx: 0.5, dy: 0.12))
+        attach(app, name: "drawing-portrait")
+
+        XCUIDevice.shared.orientation = .landscapeLeft
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        XCTAssertEqual(toggle.value as? String, "Элементов: 2")
+        attach(app, name: "drawing-landscape")
+        app.buttons["replay-legend-toggle"].tap()
+        RunLoop.current.run(until: Date().addingTimeInterval(1))
+        attach(app, name: "drawing-landscape-legend")
+        XCUIDevice.shared.orientation = .portrait
+    }
+
     /// Ушли с радара во время воспроизведения: повтор останавливается и сбрасывается, при новом
     /// открытии он стоит на паузе с начала раунда.
     func testLeavingTheReplayWhilePlayingStopsAndResetsIt() throws {
